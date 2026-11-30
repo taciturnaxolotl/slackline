@@ -2,7 +2,7 @@
 
 import gleam/int
 import gleam/list
-import gleam/option.{None, Some}
+import gleam/option.{type Option, None, Some}
 import gleam/string
 import slackline
 import slackline/api/chat
@@ -166,6 +166,66 @@ pub fn tasks_past_the_limit_go_in_the_next_message_test() {
   let assert #(_, [Append(_, update)]) =
     play(rules, stream.with_task(shows, finished("a")), 1, slack)
   let assert ["a"] = task_ids(update)
+}
+
+fn task_update(
+  chunks: List(chat.StreamChunk),
+) -> #(Option(String), Option(String)) {
+  let assert [chat.TaskUpdateChunk(details:, output:, ..)] = chunks
+  #(details, output)
+}
+
+/// Slack adds to a task's details and output, so an update sends only what
+/// they grew by.
+pub fn details_and_output_are_sent_as_they_grow_test() {
+  let task = stream.Task("a", "Searching", stream.Running, "the query", "")
+  let shows = stream.with_task(stream.nothing, task)
+  let assert #(rules, [Start(first)]) = play(small(), shows, 0, slack)
+  let assert #(Some("the query"), None) = task_update(first)
+  // Done, with nothing new: no details again.
+  let done = stream.Task(..task, status: stream.Done)
+  let assert #(rules, [Append(_, update)]) =
+    play(rules, stream.with_task(shows, done), 1, slack)
+  let assert #(None, None) = task_update(update)
+  // Grown: only the new part.
+  let grown = stream.Task(..done, details: "the query, more", output: "3")
+  let assert #(rules, [Append(_, update)]) =
+    play(rules, stream.with_task(shows, grown), 2, slack)
+  let assert #(Some(", more"), Some("3")) = task_update(update)
+  // Rewritten: Slack can't take it back, so nothing is sent.
+  let rewritten = stream.Task(..grown, details: "another query")
+  let assert #(_, [Append(_, update)]) =
+    play(rules, stream.with_task(shows, rewritten), 3, slack)
+  let assert #(None, None) = task_update(update)
+}
+
+/// A combining mark that joins the last shown character is still sent.
+pub fn details_grown_by_a_combining_mark_test() {
+  let task = stream.Task("a", "Searching", stream.Running, "cafe", "")
+  let shows = stream.with_task(stream.nothing, task)
+  let assert #(rules, [Start(_)]) = play(small(), shows, 0, slack)
+  let grown = stream.Task(..task, details: "cafe\u{0301}!")
+  let assert #(_, [Append(_, update)]) =
+    play(rules, stream.with_task(shows, grown), 1, slack)
+  let assert #(Some("\u{0301}!"), None) = task_update(update)
+}
+
+/// A task carried into a new message shows its details there in full.
+pub fn a_task_in_a_new_message_sends_its_details_whole_test() {
+  let task = fn(id) {
+    stream.Task(id, "step " <> id, stream.Running, "d" <> id, "")
+  }
+  let shows =
+    ["a", "b", "c", "d"]
+    |> list.fold(stream.nothing, fn(shows, id) {
+      stream.with_task(shows, task(id))
+    })
+  let assert #(rules, [Start(_), Stop(_, [], True), Start(_)]) =
+    play(small(), shows, 0, slack)
+  let finished_a = stream.Task(..task("a"), status: stream.Done)
+  let assert #(_, [Append(_, update)]) =
+    play(rules, stream.with_task(shows, finished_a), 1, slack)
+  let assert #(Some("da"), None) = task_update(update)
 }
 
 pub fn the_title_waits_for_a_task_test() {

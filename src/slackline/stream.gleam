@@ -32,6 +32,7 @@
 //// `stream/httpc` to run a reply on Erlang and `stream/fetch` to run one on
 //// JavaScript.
 
+import gleam/bit_array
 import gleam/dict.{type Dict}
 import gleam/int
 import gleam/list
@@ -57,7 +58,9 @@ pub type Status {
 }
 
 /// A step of the work, shown in the reply's plan. A task with the same `id`
-/// replaces an earlier one. Set `details` or `output` to "" to leave it out.
+/// updates an earlier one. Set `details` or `output` to "" to leave it out.
+/// While a reply streams, Slack adds to `details` and `output` rather than
+/// replacing them, so they should only grow: a rewritten one stays as it was.
 pub type Task {
   Task(
     id: String,
@@ -491,10 +494,11 @@ fn diff(
       let #(chunks, tasks, full) = acc
       let fits =
         dict.has_key(tasks, task.id) || dict.size(tasks) < rules.limits.tasks
-      case dict.get(tasks, task.id) == Ok(task), fits {
+      let before = dict.get(tasks, task.id)
+      case before == Ok(task), fits {
         True, _ -> acc
         False, True -> #(
-          [task_chunk(task), ..chunks],
+          [task_chunk(task, before), ..chunks],
           dict.insert(tasks, task.id, task),
           full,
         )
@@ -741,17 +745,37 @@ fn notification(text: String) -> String {
   }
 }
 
-fn task_chunk(task: Task) -> chat.StreamChunk {
+/// A task's update, after the version `before` this message already shows.
+fn task_chunk(task: Task, before: Result(Task, Nil)) -> chat.StreamChunk {
+  let shown = result.unwrap(before, Task(..task, details: "", output: ""))
   chat.TaskUpdateChunk(
     id: task.id,
     title: task.title,
     status: status(task.status),
     hide_title: None,
     icon: None,
-    details: field(task.details),
-    output: field(task.output),
+    details: appended(shown.details, task.details),
+    output: appended(shown.output, task.output),
     sources: None,
   )
+}
+
+/// What to send of a field Slack appends to: the new part, if it grew,
+/// keeping the whole within Slack's limit.
+fn appended(before: String, now: String) -> Option(String) {
+  // Bytes, not graphemes: a combining mark can join the last shown character.
+  let before = <<fit_field(before):utf8>>
+  let now = <<fit_field(now):utf8>>
+  let size = bit_array.byte_size(before)
+  let grown = bit_array.byte_size(now) - size
+  case bit_array.slice(now, 0, size) == Ok(before) {
+    True ->
+      bit_array.slice(now, size, grown)
+      |> result.try(bit_array.to_string)
+      |> result.unwrap("")
+      |> field
+    False -> None
+  }
 }
 
 fn status(status: Status) -> block.TaskStatus {
@@ -766,10 +790,14 @@ fn status(status: Status) -> block.TaskStatus {
 /// Slack drops a task field longer than 12,000 characters, so cut it to
 /// fit.
 fn field(text: String) -> Option(String) {
-  case text {
+  case fit_field(text) {
     "" -> None
-    text -> Some(string.slice(text, 0, 12_000))
+    text -> Some(text)
   }
+}
+
+fn fit_field(text: String) -> String {
+  string.slice(text, 0, 12_000)
 }
 
 fn plan_blocks(title: String, tasks: List(Task)) -> List(block.Block) {
