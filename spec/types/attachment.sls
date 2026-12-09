@@ -165,4 +165,29 @@ record Attachment {
   thumb_height: Int?
   /// The unfurled service's name.
   service_name: String?
+  # Undocumented from here on: see "Message attachments" in slack-docs-errata.md.
+  /// Whether the attachment is another Slack message: one that was
+  /// forwarded, or one whose link was unfurled.
+  is_msg_unfurl: Bool?
+  /// Whether a person forwarded the message here. Absent when Slack
+  /// unfurled a link to it.
+  is_share: Bool?
+  /// Whether the message is the first of a thread.
+  is_thread_root_unfurl: Bool?
+  /// Whether the message is a reply in a thread.
+  is_reply_unfurl: Bool?
+  /// The user or bot user who wrote the message.
+  author_id: String?
+  /// The author's handle. `author_name` is their display name.
+  author_subname: String?
+  /// The conversation the message was posted in.
+  channel_id: String?
+  /// The workspace of that conversation.
+  channel_team: String?
+  /// A permalink to the message.
+  from_url: String?
+  /// The link Slack unfurled, as it was written. Absent on forwards.
+  original_url: String?
+  /// The message's files.
+  files: List(File)?
 }

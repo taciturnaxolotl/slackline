@@ -6,6 +6,13 @@ This doc has all of the issues I noticed with the slack docs when testing slackl
 
 - `subteam_members_changed`: the docs show `added_users_count` as a string. Live events send a number.
 - Message attachments: the docs say `ts` is an integer. That's true for attachments an app posts (Slack even converts a string `ts` to an integer). But when a message links to another Slack message, Slack adds an attachment with `is_msg_unfurl: true`, and its `ts` is the linked message's timestamp as a string, such as `"1795289155.215419"`.
+- Message attachments that carry another Slack message, forwarded by a person or unfurled from a link, have eleven keys the docs don't list (five captures, 2026-12-08):
+  - every capture: `is_msg_unfurl`, `author_id`, `author_subname`, `channel_id`, `channel_team`, `from_url` (a permalink)
+  - a message in a thread: `is_thread_root_unfurl` or `is_reply_unfurl`
+  - a message with files: `files`, and the carrying message has no `files` of its own
+  - forwards only: `is_share: true`, and an empty message `text` when the person adds no comment
+  - unfurled links only: `original_url`
+  - the `footer` is `Slack Conversation` or `Thread in Slack Conversation`, never the channel's name, which clients show from `channel_id`
 - File `mode` has three values the docs don't list: `quip` (canvases), `email` and `tombstone`.
 - Message `subtype` has five values the docs don't list: `slackbot_response`, `tabbed_canvas_updated`, `tombstone`, `bot_add` and `bot_remove`.
 - `team.profile.get` returns profile fields of type `file`, which isn't a documented type.

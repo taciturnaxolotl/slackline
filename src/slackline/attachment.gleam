@@ -12,8 +12,9 @@
 
 import gleam/dynamic/decode
 import gleam/json
-import gleam/option.{type Option}
+import gleam/option.{type Option, None}
 import slackline/block
+import slackline/file
 import slackline/internal/codec
 
 /// A field shown in the table of an attachment.
@@ -483,6 +484,30 @@ pub type Attachment {
     thumb_height: Option(Int),
     /// The unfurled service's name.
     service_name: Option(String),
+    /// Whether the attachment is another Slack message: one that was
+    /// forwarded, or one whose link was unfurled.
+    is_msg_unfurl: Option(Bool),
+    /// Whether a person forwarded the message here. Absent when Slack
+    /// unfurled a link to it.
+    is_share: Option(Bool),
+    /// Whether the message is the first of a thread.
+    is_thread_root_unfurl: Option(Bool),
+    /// Whether the message is a reply in a thread.
+    is_reply_unfurl: Option(Bool),
+    /// The user or bot user who wrote the message.
+    author_id: Option(String),
+    /// The author's handle. `author_name` is their display name.
+    author_subname: Option(String),
+    /// The conversation the message was posted in.
+    channel_id: Option(String),
+    /// The workspace of that conversation.
+    channel_team: Option(String),
+    /// A permalink to the message.
+    from_url: Option(String),
+    /// The link Slack unfurled, as it was written. Absent on forwards.
+    original_url: Option(String),
+    /// The message's files.
+    files: Option(List(file.File)),
   )
 }
 
@@ -530,6 +555,20 @@ pub fn attachment_decoder() -> decode.Decoder(Attachment) {
     codec.int_decoder(),
   )
   use v_service_name <- codec.optional_field("service_name", decode.string)
+  use v_is_msg_unfurl <- codec.optional_field("is_msg_unfurl", decode.bool)
+  use v_is_share <- codec.optional_field("is_share", decode.bool)
+  use v_is_thread_root_unfurl <- codec.optional_field(
+    "is_thread_root_unfurl",
+    decode.bool,
+  )
+  use v_is_reply_unfurl <- codec.optional_field("is_reply_unfurl", decode.bool)
+  use v_author_id <- codec.optional_field("author_id", decode.string)
+  use v_author_subname <- codec.optional_field("author_subname", decode.string)
+  use v_channel_id <- codec.optional_field("channel_id", decode.string)
+  use v_channel_team <- codec.optional_field("channel_team", decode.string)
+  use v_from_url <- codec.optional_field("from_url", decode.string)
+  use v_original_url <- codec.optional_field("original_url", decode.string)
+  use v_files <- codec.optional_field("files", decode.list(file.file_decoder()))
   decode.success(Attachment(
     blocks: v_blocks,
     color: v_color,
@@ -555,6 +594,17 @@ pub fn attachment_decoder() -> decode.Decoder(Attachment) {
     thumb_width: v_thumb_width,
     thumb_height: v_thumb_height,
     service_name: v_service_name,
+    is_msg_unfurl: v_is_msg_unfurl,
+    is_share: v_is_share,
+    is_thread_root_unfurl: v_is_thread_root_unfurl,
+    is_reply_unfurl: v_is_reply_unfurl,
+    author_id: v_author_id,
+    author_subname: v_author_subname,
+    channel_id: v_channel_id,
+    channel_team: v_channel_team,
+    from_url: v_from_url,
+    original_url: v_original_url,
+    files: v_files,
   ))
 }
 
@@ -585,5 +635,58 @@ pub fn attachment_to_json(it: Attachment) -> json.Json {
     codec.optional("thumb_width", it.thumb_width, json.int),
     codec.optional("thumb_height", it.thumb_height, json.int),
     codec.optional("service_name", it.service_name, json.string),
+    codec.optional("is_msg_unfurl", it.is_msg_unfurl, json.bool),
+    codec.optional("is_share", it.is_share, json.bool),
+    codec.optional("is_thread_root_unfurl", it.is_thread_root_unfurl, json.bool),
+    codec.optional("is_reply_unfurl", it.is_reply_unfurl, json.bool),
+    codec.optional("author_id", it.author_id, json.string),
+    codec.optional("author_subname", it.author_subname, json.string),
+    codec.optional("channel_id", it.channel_id, json.string),
+    codec.optional("channel_team", it.channel_team, json.string),
+    codec.optional("from_url", it.from_url, json.string),
+    codec.optional("original_url", it.original_url, json.string),
+    codec.optional("files", it.files, codec.list(file.file_to_json)),
   ])
+}
+
+/// An attachment with nothing set, to fill in with a record update:
+/// `Attachment(..attachment.new(), color: Some("#36a64f"))`.
+pub fn new() -> Attachment {
+  Attachment(
+    blocks: None,
+    color: None,
+    fallback: None,
+    callback_id: None,
+    actions: None,
+    attachment_type: None,
+    author_name: None,
+    author_link: None,
+    author_icon: None,
+    title: None,
+    title_link: None,
+    pretext: None,
+    text: None,
+    fields: None,
+    image_url: None,
+    thumb_url: None,
+    footer: None,
+    footer_icon: None,
+    ts: None,
+    mrkdwn_in: None,
+    id: None,
+    thumb_width: None,
+    thumb_height: None,
+    service_name: None,
+    is_msg_unfurl: None,
+    is_share: None,
+    is_thread_root_unfurl: None,
+    is_reply_unfurl: None,
+    author_id: None,
+    author_subname: None,
+    channel_id: None,
+    channel_team: None,
+    from_url: None,
+    original_url: None,
+    files: None,
+  )
 }

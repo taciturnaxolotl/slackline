@@ -79,8 +79,8 @@ reference types from modules above it in this list:
    (built in as `Value`), `slackline/common`
 2. `slackline/block`, then the generated `slackline/element` and the
    `block/*` and `element/*` attribute modules
-3. `slackline/view`, `slackline/attachment`
-4. `slackline/file`
+3. `slackline/view`, `slackline/file`
+4. `slackline/attachment`
 5. `slackline/message`
 6. `slackline/user`, `slackline/team`, `slackline/bot`
 7. `slackline/usergroup`
