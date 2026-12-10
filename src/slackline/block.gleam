@@ -6006,9 +6006,9 @@ pub type TableBlock {
     /// Up to 100 rows of up to 20 `raw_text`, `raw_number` or `rich_text`
     /// cells.
     rows: List(List(TableCell)),
-    /// Column behavior, in column order. `null` (`None`) keeps a column's
-    /// defaults.
-    column_settings: Option(List(Option(ColumnSetting))),
+    /// Column behavior, in column order. A setting with nothing set keeps a
+    /// column's defaults.
+    column_settings: Option(List(ColumnSetting)),
   )
 }
 
@@ -6022,7 +6022,7 @@ pub fn table_block_decoder() -> decode.Decoder(TableBlock) {
   )
   use v_column_settings <- codec.optional_field(
     "column_settings",
-    decode.list(decode.optional(decode.recursive(column_setting_decoder))),
+    decode.list(decode.recursive(column_setting_decoder)),
   )
   decode.success(TableBlock(
     block_id: v_block_id,
@@ -6040,7 +6040,7 @@ pub fn table_block_to_json(it: TableBlock) -> json.Json {
     codec.optional(
       "column_settings",
       it.column_settings,
-      codec.list(codec.nullable(column_setting_to_json)),
+      codec.list(column_setting_to_json),
     ),
   ])
 }
@@ -6733,4 +6733,24 @@ pub fn no_style() -> RichTextStyle {
     underline: None,
     unlink: None,
   )
+}
+
+/// One button of `feedback_buttons`: `label` shows when it is hovered, and
+/// `value` is sent when it is pressed.
+pub fn feedback_button(label: String, value: String) -> FeedbackButton {
+  FeedbackButton(text: plain_text(label), value:, accessibility_label: None)
+}
+
+/// A thumbs up and a thumbs down for a context actions block. A press
+/// arrives as a `FeedbackButtonsAction` with the pressed button's value.
+pub fn feedback_buttons(
+  action_id action_id: String,
+  positive positive: FeedbackButton,
+  negative negative: FeedbackButton,
+) -> ContextActionsElement {
+  FeedbackButtons(FeedbackButtonsElement(
+    positive_button: positive,
+    negative_button: negative,
+    action_id: Some(action_id),
+  ))
 }

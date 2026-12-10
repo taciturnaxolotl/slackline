@@ -13,11 +13,15 @@
 ////   |> reply.open
 ////
 //// reply.text(r, "Looking at the failing test")
-//// reply.task(r, stream.Task("t1", "Run the tests", stream.Running, "", ""))
+//// let tests = stream.task("t1", "Run the tests", stream.Running)
+//// reply.task(r, tests)
 //// reply.text(r, "Looking at the failing test. It races the clock.")
-//// reply.task(r, stream.Task("t1", "Run the tests", stream.Done, "", "24 passed"))
+//// reply.task(r, stream.Task(..tests, status: stream.Done, output: "24 passed"))
 //// let assert Ok(finished) = reply.finish(r, closing: "Changed 1 file")
 //// ```
+////
+//// `finish_with` also puts blocks under the reply, such as a line of context
+//// or feedback buttons.
 ////
 //// Pass `text` the whole reply so far, not just the new part. Slack keeps a
 //// streamed message open for ten minutes and lets it hold 12,000 characters
@@ -59,8 +63,10 @@ pub type Status {
 
 /// A step of the work, shown in the reply's plan. A task with the same `id`
 /// updates an earlier one. Set `details` or `output` to "" to leave it out.
-/// While a reply streams, Slack adds to `details` and `output` rather than
-/// replacing them, so they should only grow: a rewritten one stays as it was.
+/// While a reply streams, Slack adds to `details`, `output` and `sources`
+/// rather than replacing them, so they should only grow: a rewritten one
+/// stays as it was. `sources` are links shown under the task, such as the
+/// pages it read; Slack takes a task's first 50.
 pub type Task {
   Task(
     id: String,
@@ -68,7 +74,14 @@ pub type Task {
     status: Status,
     details: String,
     output: String,
+    sources: List(block.UrlSource),
   )
+}
+
+/// A task with no details, output or sources, to fill in with a record
+/// update.
+pub fn task(id id: String, title title: String, status status: Status) -> Task {
+  Task(id:, title:, status:, details: "", output: "", sources: [])
 }
 
 /// The full state of a reply. It holds the text so far, the tasks, and the
@@ -112,9 +125,16 @@ pub const calls_per_flush = 4
 
 /// The result of a finished reply. `messages` lists the ts of every message
 /// it posted, oldest first. `streamed` is False if the reply fell back to
-/// plain messages, and `problem` says why.
+/// plain messages, and `problem` says why. `blocks_refused` is the error of
+/// the call that carried the closing blocks, when the reply ended without
+/// them.
 pub type Finished {
-  Finished(messages: List(String), streamed: Bool, problem: Option(String))
+  Finished(
+    messages: List(String),
+    streamed: Bool,
+    problem: Option(String),
+    blocks_refused: Option(String),
+  )
 }
 
 // The rules ------------------------------------------------------------------
@@ -136,6 +156,7 @@ pub opaque type Rules {
     /// The ts of every message the reply posted, in order.
     sent: List(String),
     problem: Option(String),
+    blocks_refused: Option(String),
   )
 }
 
@@ -168,9 +189,26 @@ type Mode {
 
 type Stage {
   Live
-  Closing(closing: String)
-  /// The messages still to post. An empty list means the reply is done.
-  Posting(texts: List(String))
+  Closing(closing: String, blocks: List(block.Block))
+  /// The messages still to post, each its text ("" for none) and the blocks
+  /// under it. An empty list means the reply is done.
+  Posting(posts: List(#(String, List(block.Block))))
+}
+
+/// The messages that end a reply: one for each of `texts`, with `blocks`
+/// under the last, or on their own when there is no text.
+fn posts(
+  texts: List(String),
+  blocks: List(block.Block),
+) -> List(#(String, List(block.Block))) {
+  case list.reverse(texts), blocks {
+    [], [] -> []
+    [], _ -> [#("", blocks)]
+    [last, ..earlier], _ ->
+      list.reverse(earlier)
+      |> list.map(fn(text) { #(text, []) })
+      |> list.append([#(last, blocks)])
+  }
 }
 
 /// A call to Slack that the rules want made.
@@ -178,9 +216,16 @@ pub type Step {
   Start(chunks: List(chat.StreamChunk))
   Append(ts: String, chunks: List(chat.StreamChunk))
   /// `carry_on` is True when the reply will continue in a new message.
-  /// Slack then keeps showing the session as working.
-  Stop(ts: String, chunks: List(chat.StreamChunk), carry_on: Bool)
-  Post(text: String)
+  /// Slack then keeps showing the session as working. `blocks` go at the
+  /// bottom of the finished message.
+  Stop(
+    ts: String,
+    chunks: List(chat.StreamChunk),
+    carry_on: Bool,
+    blocks: List(block.Block),
+  )
+  /// A message of `text` ("" for none) with `blocks` under it.
+  Post(text: String, blocks: List(block.Block))
   PostPlan(title: String, tasks: List(Task))
   UpdatePlan(ts: String, title: String, tasks: List(Task))
 }
@@ -217,14 +262,19 @@ pub fn new_rules(limits: Limits) -> Rules {
     failures: 0,
     sent: [],
     problem: None,
+    blocks_refused: None,
   )
 }
 
 /// Marks the reply as finishing. `closing` is a last line to add at the
-/// end, or "" for none.
-pub fn closing(rules: Rules, closing: String) -> Rules {
+/// end, or "" for none, and `blocks` go under the reply's last message.
+pub fn closing(
+  rules: Rules,
+  closing: String,
+  blocks: List(block.Block),
+) -> Rules {
   case rules.stage {
-    Live -> Rules(..rules, stage: Closing(closing))
+    Live -> Rules(..rules, stage: Closing(closing, blocks))
     _ -> rules
   }
 }
@@ -234,6 +284,7 @@ pub fn finished(rules: Rules) -> Finished {
     messages: rules.sent,
     streamed: rules.mode == Streaming,
     problem: rules.problem,
+    blocks_refused: rules.blocks_refused,
   )
 }
 
@@ -242,14 +293,14 @@ pub fn finished(rules: Rules) -> Finished {
 pub fn next_step(rules: Rules, shows: Shows, now_ms: Int) -> Next {
   case rules.stage, rules.mode, rules.message {
     Posting([]), _, _ -> Over
-    Posting([text, ..rest]), _, _ ->
-      call(rules, Post(text), fn(rules, ts) {
+    Posting([#(text, blocks), ..rest]), _, _ ->
+      call(rules, Post(text, blocks), fn(rules, ts) {
         Rules(..posted(rules, ts), stage: Posting(rest))
       })
     // The reply fell back with a stream still open. Close it and move on,
     // whatever Slack answers.
     _, Fallback(..), Open(Opened(ts:, ..)) ->
-      Do(Stop(ts, [], False), fn(_) {
+      Do(Stop(ts, [], False, []), fn(_) {
         Continue(Rules(..rules, message: NoMessage))
       })
     _, Fallback(card:, shown:), NoMessage ->
@@ -262,7 +313,7 @@ pub fn next_step(rules: Rules, shows: Shows, now_ms: Int) -> Next {
 fn next_start(rules: Rules, shows: Shows, now_ms: Int) -> Next {
   let d = diff(rules, shows, 0, dict.new(), "")
   case d.chunks, rules.stage {
-    [], Closing(closing) -> posting_rest(rules, shows, closing)
+    [], Closing(closing, blocks) -> posting_rest(rules, shows, closing, blocks)
     [], _ -> Wait
     chunks, _ ->
       call(rules, Start(chunks), fn(rules, ts) {
@@ -288,14 +339,14 @@ fn next_in_message(
   case full, d.full || expired, rules.stage, d.chunks {
     // The message is full. Close it without sending anything new.
     True, _, _, _ ->
-      call(rules, Stop(ts, [], carry_on), fn(rules, _) {
+      call(rules, Stop(ts, [], carry_on, []), fn(rules, _) {
         leave_behind(rules, tasks)
       })
     False, True, _, chunks ->
-      call(rules, Stop(ts, chunks, carry_on), fn(rules, _) {
+      call(rules, Stop(ts, chunks, carry_on, []), fn(rules, _) {
         leave_behind(Rules(..rules, streamed: d.streamed), d.tasks)
       })
-    False, False, Closing(closing), chunks -> {
+    False, False, Closing(closing, blocks), chunks -> {
       let ending = paragraph(d.streamed, closing)
       let fits =
         leftover(d.streamed, shows) == ""
@@ -308,10 +359,16 @@ fn next_in_message(
           split(join([leftover(d.streamed, shows), closing]), rules.limits.text),
         )
       }
-      call(rules, Stop(ts, chunks, False), fn(rules, _) {
+      // The blocks go under the reply's last message, which is this one
+      // unless more is posted after it.
+      let #(here, after) = case rest {
+        [] -> #(blocks, [])
+        _ -> #([], posts(rest, blocks))
+      }
+      call(rules, Stop(ts, chunks, False, here), fn(rules, _) {
         Rules(
           ..leave_behind(Rules(..rules, streamed: d.streamed), d.tasks),
-          stage: Posting(rest),
+          stage: Posting(after),
         )
       })
     }
@@ -335,14 +392,17 @@ fn leave_behind(rules: Rules, tasks: Dict(String, Task)) -> Rules {
   Rules(..rules, earlier: dict.merge(rules.earlier, tasks), message: NoMessage)
 }
 
-/// Posts any text no message has shown yet, then the closing line.
-fn posting_rest(rules: Rules, shows: Shows, closing: String) -> Next {
+/// Posts any text no message has shown yet, then the closing line and
+/// blocks.
+fn posting_rest(
+  rules: Rules,
+  shows: Shows,
+  closing: String,
+  blocks: List(block.Block),
+) -> Next {
   let texts =
     split(join([leftover(rules.streamed, shows), closing]), rules.limits.text)
-  case texts {
-    [] -> Over
-    texts -> next_step(Rules(..rules, stage: Posting(texts)), shows, 0)
-  }
+  next_step(Rules(..rules, stage: Posting(posts(texts, blocks))), shows, 0)
 }
 
 fn next_card(
@@ -366,7 +426,8 @@ fn next_card(
       call(rules, UpdatePlan(ts, title, shows.tasks), fn(rules, _) {
         Rules(..rules, mode: Fallback(card, Some(plan)))
       })
-    False, _, Closing(closing) -> posting_rest(rules, shows, closing)
+    False, _, Closing(closing, blocks) ->
+      posting_rest(rules, shows, closing, blocks)
     False, _, _ -> Wait
   }
 }
@@ -427,10 +488,20 @@ fn failed(rules: Rules, step: Step, error: slackline.Error) -> Rules {
     Append(..), Open(open), "msg_too_long"
     | Stop(..), Open(open), "msg_too_long"
     -> Rules(..reset, message: Open(Opened(..open, full: True)))
+    // Slack won't take the closing blocks. End the reply without them.
+    Stop(blocks: [_, ..], ..), _, _
+    | Post(blocks: [_, ..], ..), _, _
+      if given_up
+    ->
+      Rules(
+        ..reset,
+        stage: without_blocks(rules.stage),
+        blocks_refused: Some(code),
+      )
     Start(_), _, _ | Append(..), _, _ | Stop(..), _, _ if given_up ->
       Rules(..reset, mode: Fallback(None, None), problem: Some(code))
     // Skip a message that won't post instead of trying it forever.
-    Post(_), _, _ if given_up ->
+    Post(..), _, _ if given_up ->
       case rules.stage {
         Posting([_, ..rest]) -> Rules(..reset, stage: Posting(rest))
         _ -> Rules(..reset, stage: Posting([]))
@@ -445,6 +516,16 @@ fn failed(rules: Rules, step: Step, error: slackline.Error) -> Rules {
         Streaming -> reset
       }
     _, _, _ -> Rules(..rules, failures:)
+  }
+}
+
+/// `stage` without the blocks of the call it was about to make.
+fn without_blocks(stage: Stage) -> Stage {
+  case stage {
+    Closing(closing, _) -> Closing(closing, [])
+    Posting([#("", _), ..rest]) -> Posting(rest)
+    Posting([#(text, _), ..rest]) -> Posting([#(text, []), ..rest])
+    Live | Posting([]) -> stage
   }
 }
 
@@ -693,11 +774,15 @@ pub fn request(builder: Builder, step: Step) -> slackline.Call(Nil, String) {
       |> append_stream.chunks(chunks)
       |> slackline.map(fn(_) { "" })
       |> slackline.erase
-    Stop(ts:, chunks:, carry_on:) -> {
+    Stop(ts:, chunks:, carry_on:, blocks:) -> {
       let call = chat.stop_stream(channel:, ts:)
       let call = case chunks {
         [] -> call
         chunks -> stop_stream.chunks(call, chunks)
+      }
+      let call = case blocks {
+        [] -> call
+        blocks -> stop_stream.blocks(call, blocks)
       }
       case carry_on {
         True -> stop_stream.session_status(call, chat.SessionProcessing)
@@ -706,9 +791,12 @@ pub fn request(builder: Builder, step: Step) -> slackline.Call(Nil, String) {
       |> slackline.map(fn(_) { "" })
       |> slackline.erase
     }
-    Post(text) ->
+    Post(text:, blocks:) ->
       chat.post_message(channel:, text: notification(text))
-      |> post_message.blocks([block.markdown(text, [])])
+      |> post_message.blocks(case text {
+        "" -> blocks
+        text -> [block.markdown(text, []), ..blocks]
+      })
       |> post_message.unfurl_links(False)
       |> post_message.unfurl_media(False)
       |> maybe(thread_ts, post_message.thread_ts)
@@ -747,7 +835,13 @@ fn notification(text: String) -> String {
 
 /// A task's update, after the version `before` this message already shows.
 fn task_chunk(task: Task, before: Result(Task, Nil)) -> chat.StreamChunk {
-  let shown = result.unwrap(before, Task(..task, details: "", output: ""))
+  let shown =
+    result.unwrap(before, Task(..task, details: "", output: "", sources: []))
+  let shown_sources = fit_sources(shown.sources)
+  let sources =
+    fit_sources(task.sources)
+    |> list.filter(fn(source) { !list.contains(shown_sources, source) })
+    |> list.map(fn(source) { chat.TaskSource(source.url, source.text) })
   chat.TaskUpdateChunk(
     id: task.id,
     title: task.title,
@@ -756,8 +850,20 @@ fn task_chunk(task: Task, before: Result(Task, Nil)) -> chat.StreamChunk {
     icon: None,
     details: appended(shown.details, task.details),
     output: appended(shown.output, task.output),
-    sources: None,
+    sources: some(sources),
   )
+}
+
+/// Slack refuses a task with more than 50 sources, so keep the first 50.
+fn fit_sources(sources: List(block.UrlSource)) -> List(block.UrlSource) {
+  list.take(sources, 50)
+}
+
+fn some(items: List(a)) -> Option(List(a)) {
+  case items {
+    [] -> None
+    items -> Some(items)
+  }
 }
 
 /// What to send of a field Slack appends to: the new part, if it grew,
@@ -809,7 +915,7 @@ fn plan_blocks(title: String, tasks: List(Task)) -> List(block.Block) {
         status: status(task.status),
         details: rich(task.details),
         output: rich(task.output),
-        sources: None,
+        sources: some(fit_sources(task.sources)),
         icon: None,
         hide_title: None,
       )

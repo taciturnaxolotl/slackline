@@ -133,7 +133,7 @@ fn reply(client: slackline.Client, channel: String) -> Promise(Nil) {
         |> reply_fetch.open
       reply_fetch.title(r, "From the JavaScript target")
       reply_fetch.text(r, "Streaming with promises.")
-      reply_fetch.task(r, stream.Task("a", "Say hello", stream.Done, "", ""))
+      reply_fetch.task(r, stream.task("a", "Say hello", stream.Done))
       use finished <- promise.map(reply_fetch.finish(r, closing: "_done_"))
       io.println(
         "stream/fetch: "

@@ -2,7 +2,7 @@
 ////
 //// Attributes for `block.table`.
 
-import gleam/option.{type Option, Some}
+import gleam/option.{Some}
 import slackline/block
 
 /// Sets `block_id`.
@@ -10,10 +10,10 @@ pub fn block_id(block_id: String) -> block.Attr(block.TableBlock) {
   block.attr(fn(it) { block.TableBlock(..it, block_id: Some(block_id)) })
 }
 
-/// Column behavior, in column order. `null` (`None`) keeps a column's
-/// defaults.
+/// Column behavior, in column order. A setting with nothing set keeps a
+/// column's defaults.
 pub fn column_settings(
-  column_settings: List(Option(block.ColumnSetting)),
+  column_settings: List(block.ColumnSetting),
 ) -> block.Attr(block.TableBlock) {
   block.attr(fn(it) {
     block.TableBlock(..it, column_settings: Some(column_settings))

@@ -15,6 +15,7 @@ import gleam/erlang/process.{type Subject}
 import gleam/option.{type Option, None, Some}
 import gleam/otp/actor
 import gleam/result
+import slackline/block.{type Block}
 import slackline/httpc as send
 import slackline/stream.{
   type Builder, type Finished, type Outcome, type Rules, type Shows, type Step,
@@ -28,7 +29,7 @@ pub opaque type Reply {
 type Command {
   Show(fn(Shows) -> Shows)
   Flush
-  Finish(closing: String, reply: Subject(Finished))
+  Finish(closing: String, blocks: List(Block), reply: Subject(Finished))
 }
 
 type State {
@@ -109,12 +110,24 @@ pub fn title(reply: Reply, title: String) -> Nil {
 /// already finished.
 @external(javascript, "../../slackline_ffi.mjs", "erlang_only")
 pub fn finish(reply: Reply, closing closing: String) -> Result(Finished, Nil) {
+  finish_with(reply, closing:, blocks: [])
+}
+
+/// `finish`, with `blocks` under the reply's last message, such as a line of
+/// context or feedback buttons. Slack takes at most 50. If Slack refuses
+/// them, the reply ends without them and `blocks_refused` says why.
+@external(javascript, "../../slackline_ffi.mjs", "erlang_only")
+pub fn finish_with(
+  reply: Reply,
+  closing closing: String,
+  blocks blocks: List(Block),
+) -> Result(Finished, Nil) {
   case process.subject_owner(reply.subject) {
     Error(Nil) -> Error(Nil)
     Ok(pid) -> {
       let monitor = process.monitor(pid)
       let done = process.new_subject()
-      process.send(reply.subject, Finish(closing, done))
+      process.send(reply.subject, Finish(closing, blocks, done))
       let result =
         process.new_selector()
         |> process.select_map(done, Ok)
@@ -137,9 +150,9 @@ fn handle(state: State, command: Command) -> actor.Next(State, Command) {
       State(..state, scheduled: False)
       |> run(Some(stream.calls_per_flush))
       |> actor.continue
-    Finish(closing:, reply: done) -> {
-      let state =
-        run(State(..state, rules: stream.closing(state.rules, closing)), None)
+    Finish(closing:, blocks:, reply: done) -> {
+      let rules = stream.closing(state.rules, closing, blocks)
+      let state = run(State(..state, rules:), None)
       process.send(done, stream.finished(state.rules))
       actor.stop()
     }

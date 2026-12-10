@@ -102,3 +102,23 @@ pub fn no_style() -> RichTextStyle {
     unlink: None,
   )
 }
+
+/// One button of `feedback_buttons`: `label` shows when it is hovered, and
+/// `value` is sent when it is pressed.
+pub fn feedback_button(label: String, value: String) -> FeedbackButton {
+  FeedbackButton(text: plain_text(label), value:, accessibility_label: None)
+}
+
+/// A thumbs up and a thumbs down for a context actions block. A press
+/// arrives as a `FeedbackButtonsAction` with the pressed button's value.
+pub fn feedback_buttons(
+  action_id action_id: String,
+  positive positive: FeedbackButton,
+  negative negative: FeedbackButton,
+) -> ContextActionsElement {
+  FeedbackButtons(FeedbackButtonsElement(
+    positive_button: positive,
+    negative_button: negative,
+    action_id: Some(action_id),
+  ))
+}

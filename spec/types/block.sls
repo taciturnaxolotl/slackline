@@ -1606,9 +1606,10 @@ record TableBlock {
   block_id: String?
   /// Up to 100 rows of up to 20 `raw_text`, `raw_number` or `rich_text` cells.
   rows: List(List(TableCell))
-  /// Column behavior, in column order. `null` (`None`) keeps a column's
-  /// defaults.
-  column_settings: List(ColumnSetting?)?
+  # The docs say `null` skips a column. The API refuses it and wants `{}`.
+  /// Column behavior, in column order. A setting with nothing set keeps a
+  /// column's defaults.
+  column_settings: List(ColumnSetting)?
 }
 
 /// An embedded video player.

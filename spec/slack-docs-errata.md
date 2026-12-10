@@ -13,6 +13,8 @@ This doc has all of the issues I noticed with the slack docs when testing slackl
   - forwards only: `is_share: true`, and an empty message `text` when the person adds no comment
   - unfurled links only: `original_url`
   - the `footer` is `Slack Conversation` or `Thread in Slack Conversation`, never the channel's name, which clients show from `channel_id`
+- `table` block: the docs say to use `null` in `column_settings` to skip a column. The API refuses it with `invalid_blocks` ("must provide an object") and wants `{}`, which is also what it returns.
+- Streamed task updates: Slack adds a `task_update` chunk's `sources` to the ones the task already has, as it does for `details` and `output`. Sending the whole list again shows each source twice. The docs don't say.
 - File `mode` has three values the docs don't list: `quip` (canvases), `email` and `tombstone`.
 - Message `subtype` has five values the docs don't list: `slackbot_response`, `tabbed_canvas_updated`, `tombstone`, `bot_add` and `bot_remove`.
 - `team.profile.get` returns profile fields of type `file`, which isn't a documented type.

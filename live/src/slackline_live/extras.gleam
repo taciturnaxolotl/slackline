@@ -48,6 +48,14 @@ import slackline_live/env
 pub fn main() -> Nil {
   let assert Ok(tokens) = env.load_tokens()
   let bot = slackline.new(tokens.bot)
+  case argv.load().arguments {
+    // Only `slackline/stream`, in a channel the bot is in.
+    ["reply", channel] -> reply(bot, channel, tokens)
+    _ -> everything(bot, tokens)
+  }
+}
+
+fn everything(bot: slackline.Client, tokens: env.Tokens) -> Nil {
   let user = slackline.new(tokens.user)
   let assert Ok(opened) =
     conversations.open()
@@ -189,8 +197,9 @@ fn stream(bot: slackline.Client, channel: String, tokens: env.Tokens) -> Nil {
 }
 
 /// `slackline/stream` with small limits, so one reply rolls over to a new
-/// message, updates a task, has text rewritten under it and closes. Then a
-/// reply without a recipient, which falls back to a plan card.
+/// message, updates a task and its sources, has text rewritten under it and
+/// closes with blocks. Then a reply that closes with a block Slack refuses,
+/// and a reply without a recipient, which falls back to a plan card.
 fn reply(bot: slackline.Client, channel: String, tokens: env.Tokens) -> Nil {
   let assert Ok(parent) =
     chat.post_message(channel:, text: "slackline/stream below")
@@ -203,7 +212,7 @@ fn reply(bot: slackline.Client, channel: String, tokens: env.Tokens) -> Nil {
     |> stream.every(200)
     |> stream.limits(stream.Limits(text: 60, tasks: 2, life_ms: 540_000))
     |> reply.open
-  let step = fn(id, status) { stream.Task(id, "step " <> id, status, "", "") }
+  let step = fn(id, status) { stream.task(id, "step " <> id, status) }
   reply.title(streamed, "Trying the stream helper")
   reply.text(streamed, "Reading the docs.")
   reply.task(streamed, step("a", stream.Running))
@@ -212,7 +221,17 @@ fn reply(bot: slackline.Client, channel: String, tokens: env.Tokens) -> Nil {
     streamed,
     "Reading the docs. Then writing this sentence, which runs past sixty characters on purpose.",
   )
-  reply.task(streamed, step("a", stream.Done))
+  let docs = block.UrlSource("https://docs.slack.dev/ai/", "docs.slack.dev")
+  let more = block.UrlSource("https://slack.dev/", "slack.dev")
+  reply.task(
+    streamed,
+    stream.Task(..step("a", stream.Running), sources: [docs]),
+  )
+  process.sleep(500)
+  reply.task(
+    streamed,
+    stream.Task(..step("a", stream.Done), sources: [docs, more]),
+  )
   reply.task(streamed, step("b", stream.Running))
   reply.task(streamed, step("c", stream.Running))
   process.sleep(500)
@@ -221,8 +240,38 @@ fn reply(bot: slackline.Client, channel: String, tokens: env.Tokens) -> Nil {
   // A rewrite of what already streamed.
   reply.text(streamed, "Reading the docs.\n\nA rewritten ending.")
   report(
-    "stream.finish",
-    reply.finish(streamed, closing: "_streamed by slackline/stream_"),
+    "stream.finish_with",
+    reply.finish_with(
+      streamed,
+      closing: "_streamed by slackline/stream_",
+      blocks: [
+        block.context([block.context_mrkdwn("2 sources · 3 steps")], []),
+        block.context_actions(
+          [
+            block.feedback_buttons(
+              action_id: "slackline_feedback",
+              positive: block.feedback_button("Good", "up"),
+              negative: block.feedback_button("Bad", "down"),
+            ),
+          ],
+          [],
+        ),
+      ],
+    ),
+  )
+
+  // Alert blocks only work in modals, so Slack refuses this one.
+  let assert Ok(refused) =
+    stream.new(bot, channel:)
+    |> stream.in_thread(parent.ts)
+    |> stream.to(user: tokens.user_id, team: tokens.team_id)
+    |> reply.open
+  reply.text(refused, "This reply closes with a block Slack won't take.")
+  report(
+    "stream.finish_with (refused blocks)",
+    reply.finish_with(refused, closing: "_it still ends_", blocks: [
+      block.alert(block.mrkdwn("only in modals"), []),
+    ]),
   )
 
   let assert Ok(card) =
@@ -239,7 +288,7 @@ fn reply(bot: slackline.Client, channel: String, tokens: env.Tokens) -> Nil {
 
 fn report(what: String, finished: Result(stream.Finished, Nil)) -> Nil {
   case finished {
-    Ok(stream.Finished(messages:, streamed:, problem:)) ->
+    Ok(stream.Finished(messages:, streamed:, problem:, blocks_refused:)) ->
       io.println(
         what
         <> ": "
@@ -248,6 +297,10 @@ fn report(what: String, finished: Result(stream.Finished, Nil)) -> Nil {
         <> string.inspect(streamed)
         <> case problem {
           Some(problem) -> ", fell back: " <> problem
+          None -> ""
+        }
+        <> case blocks_refused {
+          Some(why) -> ", blocks refused: " <> why
           None -> ""
         },
       )

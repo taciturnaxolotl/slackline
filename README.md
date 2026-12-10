@@ -238,9 +238,10 @@ let assert Ok(r) =
 
 reply.title(r, "Fixing the flaky test")
 reply.text(r, "Looking at the failing test")
-reply.task(r, stream.Task("t1", "Run the tests", stream.Running, "", ""))
+let tests = stream.task("t1", "Run the tests", stream.Running)
+reply.task(r, tests)
 reply.text(r, "Looking at the failing test. It races the clock.")
-reply.task(r, stream.Task("t1", "Run the tests", stream.Done, "", "24 passed"))
+reply.task(r, stream.Task(..tests, status: stream.Done, output: "24 passed"))
 
 let assert Ok(finished) = reply.finish(r, closing: "Changed 1 file")
 ```
@@ -259,6 +260,30 @@ use finished <- promise.await(reply.finish(r, closing: ""))
 ```
 
 `text` should be passed the entire message and task additions will replace the given `id` with the new value.
+
+A task can list the pages it read as `sources`, which Slack shows as links under it. To end a reply with blocks, such as a line of context or feedback buttons, use `finish_with`:
+
+```gleam
+reply.task(r, stream.Task(..tests, sources: [
+  block.UrlSource(url: "https://docs.slack.dev/ai/", text: "docs.slack.dev"),
+]))
+
+reply.finish_with(r, closing: "Changed 1 file", blocks: [
+  block.context([block.context_mrkdwn("3 steps · 24s")], []),
+  block.context_actions(
+    [
+      block.feedback_buttons(
+        action_id: "feedback",
+        positive: block.feedback_button("Good", "up"),
+        negative: block.feedback_button("Bad", "down"),
+      ),
+    ],
+    [],
+  ),
+])
+```
+
+A press of either button reaches `app.action("feedback", ..)` as a `FeedbackButtonsAction` with that button's value. If Slack refuses the blocks, the reply ends without them and `blocks_refused` says why.
 
 Slack only allows streamed messages to stay open for ten minutes and they must contain under 12,000 characters and 50 tasks. When a message hits either of those limits, slackline will close it, keeping the session marked as working, and continue in a new message. Text can't be changed once it has streamed.
 

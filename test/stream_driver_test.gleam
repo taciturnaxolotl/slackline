@@ -15,7 +15,7 @@ fn describe(step: stream.Step) -> String {
     stream.Start(chunks) -> "start " <> texts(chunks)
     stream.Append(chunks:, ..) -> "append " <> texts(chunks)
     stream.Stop(chunks:, ..) -> "stop " <> texts(chunks)
-    stream.Post(text) -> "post " <> text
+    stream.Post(text, _) -> "post " <> text
     stream.PostPlan(..) -> "plan"
     stream.UpdatePlan(..) -> "update plan"
   }
@@ -34,7 +34,7 @@ fn texts(chunks: List(chat.StreamChunk)) -> String {
 fn answer(step: stream.Step) -> Result(String, slackline.Error) {
   case step {
     stream.Start(_) -> Ok("m1")
-    stream.Post(_) | stream.PostPlan(..) -> Ok("p1")
+    stream.Post(_, _) | stream.PostPlan(..) -> Ok("p1")
     _ -> Ok("")
   }
 }
@@ -84,7 +84,7 @@ pub fn httpc_reply_streams_and_settles_test() {
   let seen = process.new_subject()
   let assert Ok(reply) = httpc.open_with(builder(), recording(seen, answer))
   httpc.text(reply, "Looking")
-  httpc.task(reply, stream.Task("a", "Run tests", stream.Running, "", ""))
+  httpc.task(reply, stream.Task("a", "Run tests", stream.Running, "", "", []))
   // Updates that arrive close together go out as one call.
   httpc.text(reply, "Looking at it.")
   process.sleep(50)
@@ -92,7 +92,7 @@ pub fn httpc_reply_streams_and_settles_test() {
   httpc.text(reply, "Looking at it. Found it.")
   let assert Ok(finished) = httpc.finish(reply, closing: "Done")
   assert made(seen) == ["start Looking at it.", "stop  Found it.\n\nDone"]
-  assert finished == stream.Finished(["m1"], True, None)
+  assert finished == stream.Finished(["m1"], True, None, None)
 }
 
 @target(erlang)
@@ -168,13 +168,13 @@ pub fn fetch_reply_streams_and_settles_test() {
   let calls = new_log()
   let reply = fetch.open_with(builder(), slow_slack(calls, 0, answer))
   fetch.text(reply, "Looking")
-  fetch.task(reply, stream.Task("a", "Run tests", stream.Running, "", ""))
+  fetch.task(reply, stream.Task("a", "Run tests", stream.Running, "", "", []))
   fetch.text(reply, "Looking at it.")
   use _ <- promise.await(promise.wait(50))
   fetch.text(reply, "Looking at it. Found it.")
   use finished <- promise.map(fetch.finish(reply, closing: "Done"))
   assert entries(calls) == ["start Looking at it.", "stop  Found it.\n\nDone"]
-  assert finished == stream.Finished(["m1"], True, None)
+  assert finished == stream.Finished(["m1"], True, None, None)
 }
 
 @target(javascript)

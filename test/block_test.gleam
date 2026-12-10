@@ -568,17 +568,35 @@ pub fn unknown_block_keeps_raw_json_test() {
   let assert True = json.to_string(block.block_to_json(unknown)) == text
 }
 
-pub fn table_column_settings_allow_null_test() {
+pub fn table_column_settings_skip_a_column_with_an_empty_object_test() {
+  // What Slack returns, and takes: it refuses the `null` its docs describe.
   let text =
-    "{\"type\":\"table\",\"rows\":[[{\"type\":\"raw_text\",\"text\":\"a\"},{\"type\":\"raw_text\",\"text\":\"b\"}]],\"column_settings\":[null,{\"align\":\"right\"}]}"
+    "{\"type\":\"table\",\"rows\":[[{\"type\":\"raw_text\",\"text\":\"a\"},{\"type\":\"raw_text\",\"text\":\"b\"}]],\"column_settings\":[{},{\"align\":\"right\"}]}"
   let assert Ok(
     block.Table(block.TableBlock(column_settings: Some(settings), ..)) as table,
   ) = json.parse(text, block.block_decoder())
   let assert [
-    None,
-    Some(block.ColumnSetting(align: Some(block.ColumnRight), is_wrapped: None)),
+    block.ColumnSetting(align: None, is_wrapped: None),
+    block.ColumnSetting(align: Some(block.ColumnRight), is_wrapped: None),
   ] = settings
   let assert True = json.to_string(block.block_to_json(table)) == text
+}
+
+pub fn feedback_buttons_test() {
+  // The JSON Slack accepted at the end of a streamed reply.
+  let buttons =
+    block.context_actions(
+      [
+        block.feedback_buttons(
+          action_id: "feedback",
+          positive: block.feedback_button("Good", "up"),
+          negative: block.feedback_button("Bad", "down"),
+        ),
+      ],
+      [],
+    )
+  assert json.to_string(block.block_to_json(buttons))
+    == "{\"type\":\"context_actions\",\"elements\":[{\"type\":\"feedback_buttons\",\"positive_button\":{\"text\":{\"type\":\"plain_text\",\"text\":\"Good\"},\"value\":\"up\"},\"negative_button\":{\"text\":{\"type\":\"plain_text\",\"text\":\"Bad\"},\"value\":\"down\"},\"action_id\":\"feedback\"}]}"
 }
 
 pub fn one_record_per_text_object_test() {

@@ -16,6 +16,7 @@
 import gleam/int
 import gleam/javascript/promise.{type Promise}
 import gleam/option.{type Option, None, Some}
+import slackline/block.{type Block}
 import slackline/fetch as send
 import slackline/stream.{
   type Builder, type Finished, type Outcome, type Rules, type Shows, type Step,
@@ -115,9 +116,21 @@ pub fn title(reply: Reply, title: String) -> Nil {
 /// promise resolves once every call is done.
 @external(erlang, "slackline_ffi", "javascript_only")
 pub fn finish(reply: Reply, closing closing: String) -> Promise(Finished) {
+  finish_with(reply, closing:, blocks: [])
+}
+
+/// `finish`, with `blocks` under the reply's last message, such as a line of
+/// context or feedback buttons. Slack takes at most 50. If Slack refuses
+/// them, the reply ends without them and `blocks_refused` says why.
+@external(erlang, "slackline_ffi", "javascript_only")
+pub fn finish_with(
+  reply: Reply,
+  closing closing: String,
+  blocks blocks: List(Block),
+) -> Promise(Finished) {
   enqueue(reply, fn() {
     change(reply, fn(state) {
-      State(..state, rules: stream.closing(state.rules, closing))
+      State(..state, rules: stream.closing(state.rules, closing, blocks))
     })
     run(reply, None)
   })
