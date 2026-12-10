@@ -189,8 +189,19 @@ record Features {
   slash_commands: List(ManifestSlashCommand)?
   /// Unfurl domains. Max 5.
   unfurl_domains: List(String)?
+  /// Standardized app authentication: Slack's Connect button and modal.
+  user_connections: UserConnections?
   /// Legacy, deprecated: workflow steps from apps. Max 10.
   workflow_steps: List(LegacyWorkflowStep)?
+}
+
+/// `features.user_connections`. Slack only saves it for an app subscribed
+/// to the `user_connection` and `user_connection_status_requested` events.
+record UserConnections {
+  is_enabled: Bool
+  /// The hosts the app's connect and disconnect URLs may point to, 1 to 25
+  /// of them. Slack wants one even for an app that opens no URL.
+  auth_hosts: List(String)
 }
 
 /// `features.app_home`.

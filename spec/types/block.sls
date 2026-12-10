@@ -1294,6 +1294,44 @@ record CardBlock {
   subtext: Text?
 }
 
+/// An outside account a user can connect to the app: a Connect button, or
+/// the connected account with a way to disconnect. Modals and Home tabs only.
+/// https://docs.slack.dev/reference/block-kit/blocks/auth-provider-block
+record AuthProviderBlock {
+  type = "auth_provider"
+  /// Identifies the provider. Sent as the `value` of a click. Maximum 150
+  /// characters.
+  value: String
+  /// The provider's name. Maximum 75 characters.
+  name: PlainText
+  /// Whether the user is connected. Slack records this as the user's status.
+  is_connected: Bool
+  /// What connecting enables, shown until the user is connected. Maximum
+  /// 150 characters.
+  description: PlainText?
+  /// The provider's icon, an https URL. Defaults to the app's avatar.
+  icon_url: String?
+  /// Opened when the user clicks Connect. Its host must be listed in the
+  /// manifest's `features.user_connections.auth_hosts`.
+  auth_url: String?
+  /// Opened when the user clicks Disconnect, under the same rule as
+  /// `auth_url`.
+  disconnect_url: String?
+  /// The connected account's name. Slack keeps it for up to an hour and
+  /// never saves it with a view, so send it every time. Maximum 75
+  /// characters.
+  connected_identity: PlainText?
+  /// More about the connection, such as an org. Kept like
+  /// `connected_identity`. Maximum 75 characters.
+  connected_context: PlainText?
+  /// An overflow menu shown when connected. Slack adds Disconnect as its
+  /// first option, with the value `auth_provider_disconnect`.
+  accessory: Element?
+  /// Blocks shown by clients that don't know this block.
+  fallback: List(Block)?
+  block_id: String?
+}
+
 /// A horizontally scrolling list of 1 to 10 card blocks.
 /// https://docs.slack.dev/reference/block-kit/blocks/carousel-block
 record CarouselBlock {
@@ -1642,6 +1680,7 @@ record VideoBlock {
 union Block builders {
   actions Actions(ActionsBlock)
   alert Alert(AlertBlock)
+  auth_provider AuthProvider(AuthProviderBlock)
   call Call(CallBlock)
   card Card(CardBlock)
   carousel Carousel(CarouselBlock)

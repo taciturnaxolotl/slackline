@@ -15,6 +15,8 @@ This doc has all of the issues I noticed with the slack docs when testing slackl
   - the `footer` is `Slack Conversation` or `Thread in Slack Conversation`, never the channel's name, which clients show from `channel_id`
 - `table` block: the docs say to use `null` in `column_settings` to skip a column. The API refuses it with `invalid_blocks` ("must provide an object") and wants `{}`, which is also what it returns.
 - Streamed task updates: Slack adds a `task_update` chunk's `sources` to the ones the task already has, as it does for `details` and `output`. Sending the whole list again shows each source twice. The docs don't say.
+- `apps.user.connection.requestAuth`: the schema lists no response fields, but it returns `warning`, a comma-joined list, and the same codes in `response_metadata.warnings`. Besides the documented `auth_modal_not_found` there is `connection_status_unchanged`. The docs say to leave `type`, `block_id` and `fallback` out of `primary_provider`; Slack takes them.
+- Auth provider clicks: the docs don't give the block action's shape. It is a `button` with the block id `auth_provider_<value>`, the provider's `value`, and the text `Connect` or `Disconnect`.
 - File `mode` has three values the docs don't list: `quip` (canvases), `email` and `tombstone`.
 - Message `subtype` has five values the docs don't list: `slackbot_response`, `tabbed_canvas_updated`, `tombstone`, `bot_add` and `bot_remove`.
 - `team.profile.get` returns profile fields of type `file`, which isn't a documented type.

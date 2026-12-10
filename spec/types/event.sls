@@ -701,13 +701,22 @@ union Event tag "type" {
     cache_ts: Int?
     event_ts: String?
   }
-  /// A user asked to connect to or disconnect from your app.
+  /// A user asked to connect to or disconnect from your app. Slack sends a
+  /// `connect` once, without retries, since its `trigger_id` works once.
   user_connection UserConnection {
     subtype: UserConnectionSubtype?
     user: String
     enterprise_id: String?
-    /// Present for `connect`, to open a modal for the connection flow.
+    /// Present for `connect`. Pass it to `apps.user.connection.requestAuth`
+    /// within about 3 seconds to open the connect modal.
     trigger_id: String?
+    event_ts: String?
+  }
+  /// Slack has no record of whether a user is connected to your app. Until
+  /// you answer with `apps.user.connection.update`, it shows them no Connect
+  /// button.
+  user_connection_status_requested UserConnectionStatusRequested {
+    user: String
     event_ts: String?
   }
   /// A user's guest status changed.

@@ -122,3 +122,10 @@ pub fn feedback_buttons(
     action_id: Some(action_id),
   ))
 }
+
+/// The `action_id` of a click on an auth provider block's Connect button.
+pub const auth_provider_connect = "auth_provider_connect"
+
+/// The `action_id` of a click on an auth provider block's Disconnect
+/// button, and the value of the Disconnect option Slack adds to its menu.
+pub const auth_provider_disconnect = "auth_provider_disconnect"

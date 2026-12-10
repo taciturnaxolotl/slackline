@@ -713,6 +713,8 @@ pub type Features {
     slash_commands: Option(List(ManifestSlashCommand)),
     /// Unfurl domains. Max 5.
     unfurl_domains: Option(List(String)),
+    /// Standardized app authentication: Slack's Connect button and modal.
+    user_connections: Option(UserConnections),
     /// Legacy, deprecated: workflow steps from apps. Max 10.
     workflow_steps: Option(List(LegacyWorkflowStep)),
   )
@@ -760,6 +762,10 @@ pub fn features_decoder() -> decode.Decoder(Features) {
     "unfurl_domains",
     decode.list(decode.string),
   )
+  use v_user_connections <- codec.optional_field(
+    "user_connections",
+    decode.recursive(user_connections_decoder),
+  )
   use v_workflow_steps <- codec.optional_field(
     "workflow_steps",
     decode.list(decode.recursive(legacy_workflow_step_decoder)),
@@ -775,6 +781,7 @@ pub fn features_decoder() -> decode.Decoder(Features) {
     shortcuts: v_shortcuts,
     slash_commands: v_slash_commands,
     unfurl_domains: v_unfurl_domains,
+    user_connections: v_user_connections,
     workflow_steps: v_workflow_steps,
   ))
 }
@@ -801,10 +808,44 @@ pub fn features_to_json(it: Features) -> json.Json {
     ),
     codec.optional("unfurl_domains", it.unfurl_domains, codec.list(json.string)),
     codec.optional(
+      "user_connections",
+      it.user_connections,
+      user_connections_to_json,
+    ),
+    codec.optional(
       "workflow_steps",
       it.workflow_steps,
       codec.list(legacy_workflow_step_to_json),
     ),
+  ])
+}
+
+/// `features.user_connections`. Slack only saves it for an app subscribed
+/// to the `user_connection` and `user_connection_status_requested` events.
+pub type UserConnections {
+  UserConnections(
+    is_enabled: Bool,
+    /// The hosts the app's connect and disconnect URLs may point to, 1 to 25
+    /// of them. Slack wants one even for an app that opens no URL.
+    auth_hosts: List(String),
+  )
+}
+
+/// Decodes `UserConnections` from json.
+pub fn user_connections_decoder() -> decode.Decoder(UserConnections) {
+  use v_is_enabled <- decode.field("is_enabled", decode.bool)
+  use v_auth_hosts <- decode.field("auth_hosts", decode.list(decode.string))
+  decode.success(UserConnections(
+    is_enabled: v_is_enabled,
+    auth_hosts: v_auth_hosts,
+  ))
+}
+
+/// Encodes `UserConnections` as json.
+pub fn user_connections_to_json(it: UserConnections) -> json.Json {
+  codec.object([
+    codec.field("is_enabled", json.bool(it.is_enabled)),
+    codec.field("auth_hosts", json.array(it.auth_hosts, json.string)),
   ])
 }
 
@@ -2698,6 +2739,7 @@ pub fn features() -> Features {
     shortcuts: None,
     slash_commands: None,
     unfurl_domains: None,
+    user_connections: None,
     workflow_steps: None,
   )
 }

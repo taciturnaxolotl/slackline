@@ -56,6 +56,7 @@ pub fn features() -> Features {
     shortcuts: None,
     slash_commands: None,
     unfurl_domains: None,
+    user_connections: None,
     workflow_steps: None,
   )
 }

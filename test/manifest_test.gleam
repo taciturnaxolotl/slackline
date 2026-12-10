@@ -78,3 +78,15 @@ pub fn new_test() {
     json.to_string(manifest.manifest_to_json(m))
   let assert None = m.settings
 }
+
+pub fn user_connections_test() {
+  // The `features` of the manifest in the standardized auth guide.
+  let text =
+    "{\"bot_user\":{\"display_name\":\"Borant\"},\"user_connections\":{\"is_enabled\":true,\"auth_hosts\":[\"accounts.example.com\"]}}"
+  let assert Ok(features) = json.parse(text, manifest.features_decoder())
+  let assert Some(manifest.UserConnections(
+    is_enabled: True,
+    auth_hosts: ["accounts.example.com"],
+  )) = features.user_connections
+  assert json.to_string(manifest.features_to_json(features)) == text
+}

@@ -822,15 +822,21 @@ pub type Event {
   TokensRevoked(tokens: RevokedTokens, event_ts: Option(String))
   /// A member's data has changed.
   UserChange(user: user.User, cache_ts: Option(Int), event_ts: Option(String))
-  /// A user asked to connect to or disconnect from your app.
+  /// A user asked to connect to or disconnect from your app. Slack sends a
+  /// `connect` once, without retries, since its `trigger_id` works once.
   UserConnection(
     subtype: Option(UserConnectionSubtype),
     user: String,
     enterprise_id: Option(String),
-    /// Present for `connect`, to open a modal for the connection flow.
+    /// Present for `connect`. Pass it to `apps.user.connection.requestAuth`
+    /// within about 3 seconds to open the connect modal.
     trigger_id: Option(String),
     event_ts: Option(String),
   )
+  /// Slack has no record of whether a user is connected to your app. Until
+  /// you answer with `apps.user.connection.update`, it shows them no Connect
+  /// button.
+  UserConnectionStatusRequested(user: String, event_ts: Option(String))
   /// A user's guest status changed.
   UserGuestStatusChanged(
     user: user.User,
@@ -2122,6 +2128,14 @@ pub fn event_decoder() -> decode.Decoder(Event) {
         event_ts: v_event_ts,
       ))
     }
+    "user_connection_status_requested" -> {
+      use v_user <- decode.field("user", decode.string)
+      use v_event_ts <- codec.optional_field("event_ts", decode.string)
+      decode.success(UserConnectionStatusRequested(
+        user: v_user,
+        event_ts: v_event_ts,
+      ))
+    }
     "user_guest_status_changed" -> {
       use v_user <- decode.field("user", user.user_decoder())
       use v_cache_ts <- codec.optional_field("cache_ts", codec.int_decoder())
@@ -3217,6 +3231,12 @@ pub fn event_to_json(it: Event) -> json.Json {
         codec.field("user", json.string(v_user)),
         codec.optional("enterprise_id", v_enterprise_id, json.string),
         codec.optional("trigger_id", v_trigger_id, json.string),
+        codec.optional("event_ts", v_event_ts, json.string),
+      ])
+    UserConnectionStatusRequested(user: v_user, event_ts: v_event_ts) ->
+      codec.object([
+        codec.field("type", json.string("user_connection_status_requested")),
+        codec.field("user", json.string(v_user)),
         codec.optional("event_ts", v_event_ts, json.string),
       ])
     UserGuestStatusChanged(

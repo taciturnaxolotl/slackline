@@ -378,6 +378,20 @@ pub fn user_change_0_test() {
   round_trip_envelope(decoded)
 }
 
+/// .docs/reference/events/user_connection_status_requested.md example 0
+pub fn user_connection_status_requested_0_test() {
+  let assert Ok(decoded) =
+    json.parse(
+      "{\"token\":\"XXYYZZ\",\"team_id\":\"T123ABC456\",\"api_app_id\":\"A123ABC456\",\"event\":{\"type\":\"user_connection_status_requested\",\"user\":\"U123ABC456\",\"event_ts\":\"1764264284.841251\"},\"type\":\"event_callback\",\"authorizations\":[{\"enterprise_id\":null,\"team_id\":\"T123ABC456\",\"user_id\":\"U987ZYX654\",\"is_bot\":true,\"is_enterprise_install\":false}],\"event_id\":\"Ev123ABC456\",\"event_time\":1764264284,\"is_ext_shared_channel\":false}",
+      event.envelope_decoder(),
+    )
+  let assert event.EventCallback(
+    event: event.UserConnectionStatusRequested(user: "U123ABC456", ..),
+    ..,
+  ) = decoded
+  round_trip_envelope(decoded)
+}
+
 /// .docs/reference/events/user_connection.md example 0
 pub fn user_connection_0_test() {
   let assert Ok(decoded) =

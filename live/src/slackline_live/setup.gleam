@@ -309,6 +309,21 @@ fn manifest_json(socket: Bool) -> String {
             #("always_online", json.bool(True)),
           ]),
         ),
+        // Standardized app authentication, with no sign-in urls.
+        #(
+          "user_connections",
+          json.object([
+            #("is_enabled", json.bool(True)),
+            // Slack wants at least one, though the tests open no url.
+            #(
+              "auth_hosts",
+              json.array(
+                [string.replace(env.public_url, "https://", "")],
+                json.string,
+              ),
+            ),
+          ]),
+        ),
         #(
           "shortcuts",
           json.preprocessed_array([
@@ -380,6 +395,7 @@ fn manifest_json(socket: Bool) -> String {
                   "assistant_thread_started", "assistant_thread_context_changed",
                   "message.mpim", "app_home_opened", "user_profile_changed",
                   "call_rejected", "channel_id_changed", "channel_shared",
+                  "user_connection", "user_connection_status_requested",
                 ]),
               ),
             ],

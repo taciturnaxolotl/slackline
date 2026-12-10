@@ -8,6 +8,7 @@ import gleam/json
 import gleam/option.{None, Some}
 import known
 import slackline/block
+import slackline/block/auth_provider
 import slackline/block/header
 import slackline/block/image
 import slackline/block/input
@@ -620,4 +621,51 @@ pub fn rich_text_is_one_record_test() {
   let assert Ok(block.RichTextCell(cell)) =
     json.parse(expected, block.table_cell_decoder())
   let assert True = cell == rich
+}
+
+pub fn auth_provider_blocks_test() {
+  // What Slack took in a Home tab: a provider to connect, and a connected
+  // one with a menu.
+  let assert Ok([to_connect, connected]) =
+    json.parse(
+      "[{\"type\":\"auth_provider\",\"value\":\"github\",\"name\":{\"type\":\"plain_text\",\"text\":\"GitHub\"},\"description\":{\"type\":\"plain_text\",\"text\":\"Let crushling read and push to your repos as you.\"},\"is_connected\":false,\"icon_url\":\"https://github.githubassets.com/assets/GitHub-Mark-ea2971cee799.png\"},{\"type\":\"auth_provider\",\"value\":\"hyper\",\"name\":{\"type\":\"plain_text\",\"text\":\"Charm Hyper\"},\"is_connected\":true,\"connected_identity\":{\"type\":\"plain_text\",\"text\":\"kieran@charm.land\"},\"connected_context\":{\"type\":\"plain_text\",\"text\":\"Charm team\"},\"accessory\":{\"type\":\"overflow\",\"action_id\":\"sample_hyper_manage\",\"options\":[{\"text\":{\"type\":\"plain_text\",\"text\":\"Switch team\"},\"value\":\"switch_team\"}]}}]",
+      decode.list(block.block_decoder()),
+    )
+  assert known.blocks([to_connect, connected])
+  assert json.parse(
+      json.to_string(block.block_to_json(connected)),
+      block.block_decoder(),
+    )
+    == Ok(connected)
+  assert to_connect
+    == block.auth_provider(
+      value: "github",
+      name: "GitHub",
+      is_connected: False,
+      with: [
+        auth_provider.description(
+          "Let crushling read and push to your repos as you.",
+        ),
+        auth_provider.icon_url(
+          "https://github.githubassets.com/assets/GitHub-Mark-ea2971cee799.png",
+        ),
+      ],
+    )
+  assert connected
+    == block.auth_provider(
+      value: "hyper",
+      name: "Charm Hyper",
+      is_connected: True,
+      with: [
+        auth_provider.connected_identity("kieran@charm.land"),
+        auth_provider.connected_context("Charm team"),
+        auth_provider.accessory(
+          element.overflow(
+            action_id: "sample_hyper_manage",
+            options: [block.option("Switch team", "switch_team")],
+            with: [],
+          ),
+        ),
+      ],
+    )
 }

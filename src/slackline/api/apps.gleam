@@ -6,8 +6,9 @@
 import gleam/dict
 import gleam/dynamic/decode
 import gleam/json
-import gleam/option.{type Option}
+import gleam/option.{type Option, None}
 import slackline
+import slackline/block
 import slackline/common
 import slackline/internal/codec
 import slackline/value
@@ -114,6 +115,104 @@ pub fn event_authorization_to_json(it: EventAuthorization) -> json.Json {
     codec.optional("team_id", it.team_id, json.string),
     codec.optional("user_id", it.user_id, json.string),
     codec.optional("is_bot", it.is_bot, value.to_json),
+  ])
+}
+
+/// The connection `apps.user.connection.requestAuth` shows. An auth provider
+/// block describes each field.
+pub type AuthProvider {
+  AuthProvider(
+    value: String,
+    name: block.PlainText,
+    is_connected: Bool,
+    description: Option(block.PlainText),
+    icon_url: Option(String),
+    auth_url: Option(String),
+    disconnect_url: Option(String),
+    connected_identity: Option(block.PlainText),
+    connected_context: Option(block.PlainText),
+    accessory: Option(block.Element),
+  )
+}
+
+/// Decodes `AuthProvider` from json.
+pub fn auth_provider_decoder() -> decode.Decoder(AuthProvider) {
+  use v_value <- decode.field("value", decode.string)
+  use v_name <- decode.field("name", block.plain_text_decoder())
+  use v_is_connected <- decode.field("is_connected", decode.bool)
+  use v_description <- codec.optional_field(
+    "description",
+    block.plain_text_decoder(),
+  )
+  use v_icon_url <- codec.optional_field("icon_url", decode.string)
+  use v_auth_url <- codec.optional_field("auth_url", decode.string)
+  use v_disconnect_url <- codec.optional_field("disconnect_url", decode.string)
+  use v_connected_identity <- codec.optional_field(
+    "connected_identity",
+    block.plain_text_decoder(),
+  )
+  use v_connected_context <- codec.optional_field(
+    "connected_context",
+    block.plain_text_decoder(),
+  )
+  use v_accessory <- codec.optional_field("accessory", block.element_decoder())
+  decode.success(AuthProvider(
+    value: v_value,
+    name: v_name,
+    is_connected: v_is_connected,
+    description: v_description,
+    icon_url: v_icon_url,
+    auth_url: v_auth_url,
+    disconnect_url: v_disconnect_url,
+    connected_identity: v_connected_identity,
+    connected_context: v_connected_context,
+    accessory: v_accessory,
+  ))
+}
+
+/// Encodes `AuthProvider` as json.
+pub fn auth_provider_to_json(it: AuthProvider) -> json.Json {
+  codec.object([
+    codec.field("value", json.string(it.value)),
+    codec.field("name", block.plain_text_to_json(it.name)),
+    codec.field("is_connected", json.bool(it.is_connected)),
+    codec.optional("description", it.description, block.plain_text_to_json),
+    codec.optional("icon_url", it.icon_url, json.string),
+    codec.optional("auth_url", it.auth_url, json.string),
+    codec.optional("disconnect_url", it.disconnect_url, json.string),
+    codec.optional(
+      "connected_identity",
+      it.connected_identity,
+      block.plain_text_to_json,
+    ),
+    codec.optional(
+      "connected_context",
+      it.connected_context,
+      block.plain_text_to_json,
+    ),
+    codec.optional("accessory", it.accessory, block.element_to_json),
+  ])
+}
+
+/// A user `apps.user.connection.bulkUpdate` could not update.
+pub type UserConnectionFailure {
+  UserConnectionFailure(user_id: String, error: String)
+}
+
+/// Decodes `UserConnectionFailure` from json.
+pub fn user_connection_failure_decoder() -> decode.Decoder(
+  UserConnectionFailure,
+) {
+  use v_user_id <- decode.field("user_id", decode.string)
+  use v_error <- decode.field("error", decode.string)
+  decode.success(UserConnectionFailure(user_id: v_user_id, error: v_error))
+}
+
+/// Encodes `UserConnectionFailure` as json.
+pub fn user_connection_failure_to_json(it: UserConnectionFailure) -> json.Json {
+  codec.object([
+    codec.field("user_id", json.string(it.user_id)),
+    codec.field("error", json.string(it.error)),
   ])
 }
 
@@ -1233,6 +1332,124 @@ pub fn uninstall(
   )
 }
 
+/// Identifies `apps.user.connection.bulkUpdate` in the `slackline.Call` that
+/// `user_connection_bulk_update` returns.
+pub type UserConnectionBulkUpdate
+
+/// A successful response from `apps.user.connection.bulkUpdate`.
+pub type UserConnectionBulkUpdateResponse {
+  UserConnectionBulkUpdateResponse(
+    /// The users whose status changed.
+    changed_user_ids: Option(List(String)),
+    failures: Option(List(UserConnectionFailure)),
+  )
+}
+
+/// Decodes the response from `apps.user.connection.bulkUpdate`.
+pub fn user_connection_bulk_update_response_decoder() -> decode.Decoder(
+  UserConnectionBulkUpdateResponse,
+) {
+  use v_changed_user_ids <- codec.optional_field(
+    "changed_user_ids",
+    decode.list(decode.string),
+  )
+  use v_failures <- codec.optional_field(
+    "failures",
+    decode.list(decode.recursive(user_connection_failure_decoder)),
+  )
+  decode.success(UserConnectionBulkUpdateResponse(
+    changed_user_ids: v_changed_user_ids,
+    failures: v_failures,
+  ))
+}
+
+/// [`apps.user.connection.bulkUpdate`](https://docs.slack.dev/reference/methods/apps.user.connection.bulkUpdate):
+/// Updates the connection status between an app and many users in one call.
+///
+/// `apps.UserConnectionBulkUpdate` identifies this method in `slackline.Call`.
+///
+/// Set optional arguments with the functions in
+/// `slackline/api/apps/user_connection_bulk_update`.
+///
+/// Rate limit tier: `t2`.
+///
+/// Documented errors: `app_not_found`, `no_user_ids`, `too_many_users`.
+pub fn user_connection_bulk_update() -> slackline.Call(
+  UserConnectionBulkUpdate,
+  UserConnectionBulkUpdateResponse,
+) {
+  slackline.call(
+    "apps.user.connection.bulkUpdate",
+    [],
+    user_connection_bulk_update_response_decoder(),
+  )
+}
+
+/// Identifies `apps.user.connection.requestAuth` in the `slackline.Call` that
+/// `user_connection_request_auth` returns.
+pub type UserConnectionRequestAuth
+
+/// A successful response from `apps.user.connection.requestAuth`.
+pub type UserConnectionRequestAuthResponse {
+  UserConnectionRequestAuthResponse(
+    /// Warning codes joined by commas: `auth_modal_not_found` when the user
+    /// has no connect modal open, `connection_status_unchanged` when the
+    /// status was already this one. The call succeeded all the same.
+    warning: Option(String),
+    response_metadata: Option(slackline.ResponseMetadata),
+  )
+}
+
+/// Decodes the response from `apps.user.connection.requestAuth`.
+pub fn user_connection_request_auth_response_decoder() -> decode.Decoder(
+  UserConnectionRequestAuthResponse,
+) {
+  use v_warning <- codec.optional_field("warning", decode.string)
+  use v_response_metadata <- codec.optional_field(
+    "response_metadata",
+    slackline.response_metadata_decoder(),
+  )
+  decode.success(UserConnectionRequestAuthResponse(
+    warning: v_warning,
+    response_metadata: v_response_metadata,
+  ))
+}
+
+/// [`apps.user.connection.requestAuth`](https://docs.slack.dev/reference/methods/apps.user.connection.requestAuth):
+/// Opens or updates a standardized authentication modal for the calling app.
+///
+/// `apps.UserConnectionRequestAuth` identifies this method in `slackline.Call`.
+///
+/// Set optional arguments with the functions in
+/// `slackline/api/apps/user_connection_request_auth`.
+///
+/// Rate limit tier: `t2`.
+///
+/// Documented errors: `app_not_found`, `auth_url_host_not_registered`,
+/// `disconnect_url_host_not_registered`, `expired_trigger_id`,
+/// `feature_not_enabled`, `invalid_accessory_url`, `invalid_auth_url`,
+/// `invalid_disconnect_url`, `invalid_trigger`, `invalid_view`,
+/// `missing_target`, `user_connections_not_enabled`, `user_not_found`,
+/// `view_open_failed`, `auth_modal_not_found`, `connection_status_out_of_date`,
+/// `connection_status_recorded`, `connection_status_unchanged`.
+pub fn user_connection_request_auth(
+  primary_provider primary_provider: AuthProvider,
+) -> slackline.Call(
+  UserConnectionRequestAuth,
+  UserConnectionRequestAuthResponse,
+) {
+  slackline.call(
+    "apps.user.connection.requestAuth",
+    [
+      #(
+        "primary_provider",
+        json.to_string(auth_provider_to_json(primary_provider)),
+      ),
+    ],
+    user_connection_request_auth_response_decoder(),
+  )
+}
+
 /// Identifies `apps.user.connection.update` in the `slackline.Call` that
 /// `user_connection_update` returns.
 pub type UserConnectionUpdate
@@ -1241,8 +1458,6 @@ pub type UserConnectionUpdate
 /// Updates the connection status between a user and an app.
 ///
 /// `apps.UserConnectionUpdate` identifies this method in `slackline.Call`.
-///
-/// User token scopes: `users:write`.
 ///
 /// Rate limit tier: `t2`.
 ///
@@ -1259,4 +1474,43 @@ pub fn user_connection_update(
     ],
     decode.success(Nil),
   )
+}
+
+/// A provider with nothing optional set, to fill in with a record update.
+pub fn auth_provider(
+  value value: String,
+  name name: String,
+  is_connected is_connected: Bool,
+) -> AuthProvider {
+  AuthProvider(
+    value:,
+    name: block.plain_text(name),
+    is_connected:,
+    description: None,
+    icon_url: None,
+    auth_url: None,
+    disconnect_url: None,
+    connected_identity: None,
+    connected_context: None,
+    accessory: None,
+  )
+}
+
+/// `provider` as a block, to show the same connection in a modal or Home
+/// tab of your own.
+pub fn auth_provider_block(provider: AuthProvider) -> block.Block {
+  block.AuthProvider(block.AuthProviderBlock(
+    value: provider.value,
+    name: provider.name,
+    is_connected: provider.is_connected,
+    description: provider.description,
+    icon_url: provider.icon_url,
+    auth_url: provider.auth_url,
+    disconnect_url: provider.disconnect_url,
+    connected_identity: provider.connected_identity,
+    connected_context: provider.connected_context,
+    accessory: provider.accessory,
+    fallback: None,
+    block_id: None,
+  ))
 }

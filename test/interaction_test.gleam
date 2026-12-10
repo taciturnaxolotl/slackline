@@ -2,6 +2,7 @@ import gleam/dict
 import gleam/json
 import gleam/option.{None, Some}
 import known
+import slackline/block
 import slackline/interaction
 import slackline/view
 
@@ -392,4 +393,34 @@ pub fn response_message_encode_test() {
   let message = interaction.in_channel("hi")
   let assert "{\"text\":\"hi\",\"response_type\":\"in_channel\"}" =
     json.to_string(interaction.response_message_to_json(message))
+}
+
+/// A Connect click in Slack's connect modal, captured live with its ids
+/// replaced. The modal's view holds the auth provider block Slack built.
+pub fn auth_provider_click_test() {
+  let assert Ok(interaction.BlockActions(interaction.BlockActionsPayload(
+    actions: Some([
+      interaction.ButtonAction(
+        action_id:,
+        block_id: Some("auth_provider_slackline"),
+        value: Some("slackline"),
+        ..,
+      ),
+    ]),
+    view: Some(
+      view.View(view_type: view.Modal, blocks: [provider], ..) as shown,
+    ),
+    ..,
+  ))) =
+    json.parse(
+      "{\"type\":\"block_actions\",\"user\":{\"id\":\"U0PERSON001\",\"username\":\"person\",\"name\":\"person\",\"team_id\":\"T0123456789\"},\"api_app_id\":\"A0APPID0001\",\"token\":\"TOKEN\",\"container\":{\"type\":\"view\",\"view_id\":\"V0CS18WMKFS\"},\"trigger_id\":\"12856746894386.7314227601093.0123456789abcdef\",\"team\":{\"id\":\"T0123456789\",\"domain\":\"example\"},\"enterprise\":null,\"is_enterprise_install\":false,\"view\":{\"id\":\"V0CS18WMKFS\",\"team_id\":\"T0123456789\",\"type\":\"modal\",\"blocks\":[{\"type\":\"auth_provider\",\"block_id\":\"auth_provider_slackline\",\"value\":\"slackline\",\"name\":{\"type\":\"plain_text\",\"text\":\"slackline account\",\"emoji\":true},\"description\":{\"type\":\"plain_text\",\"text\":\"A pretend account, for the tests.\",\"emoji\":true},\"icon_url\":\"https://a.slack-edge.com/80588/img/apps/default_new_app_icon.png\",\"is_connected\":false,\"fallback\":[{\"type\":\"context\",\"block_id\":\"J/8oS\",\"elements\":[{\"type\":\"image\",\"image_url\":\"https://a.slack-edge.com/80588/img/apps/default_new_app_icon.png\",\"alt_text\":\"slackline account\"},{\"type\":\"mrkdwn\",\"text\":\"*slackline account*\",\"verbatim\":false}]},{\"type\":\"section\",\"block_id\":\"GOJeq\",\"text\":{\"type\":\"mrkdwn\",\"text\":\"A pretend account, for the tests.\",\"verbatim\":false},\"accessory\":{\"type\":\"button\",\"style\":\"primary\",\"text\":{\"type\":\"plain_text\",\"text\":\"Connect\",\"emoji\":true},\"action_id\":\"auth_provider_connect\",\"value\":\"slackline\"}}]}],\"private_metadata\":\"{\\\"app_id\\\":\\\"A0APPID0001\\\"}\",\"callback_id\":\"app_connection_request_auth\",\"state\":{\"values\":{}},\"hash\":\"1796876492.3PUgqYuJ\",\"title\":{\"type\":\"plain_text\",\"text\":\"Connect to app\",\"emoji\":true},\"clear_on_close\":false,\"notify_on_close\":false,\"close\":{\"type\":\"plain_text\",\"text\":\"Close\",\"emoji\":true},\"submit\":null,\"previous_view_id\":null,\"root_view_id\":\"V0CS18WMKFS\",\"app_id\":\"A0APPID0001\",\"external_id\":\"slack_internal_app_connection_auth:U0PERSON001\",\"app_installed_team_id\":\"T0123456789\",\"bot_id\":\"B0BOTID0001\"},\"actions\":[{\"type\":\"button\",\"block_id\":\"auth_provider_slackline\",\"action_id\":\"auth_provider_connect\",\"text\":{\"type\":\"plain_text\",\"text\":\"Connect\",\"emoji\":true},\"value\":\"slackline\",\"action_ts\":\"1796876494.301955\"}]}",
+      interaction.interaction_decoder(),
+    )
+  assert action_id == block.auth_provider_connect
+  assert known.view(shown)
+  let assert block.AuthProvider(block.AuthProviderBlock(
+    value: "slackline",
+    is_connected: False,
+    ..,
+  )) = provider
 }

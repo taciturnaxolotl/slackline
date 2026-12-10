@@ -4892,6 +4892,122 @@ pub fn card_block_to_json(it: CardBlock) -> json.Json {
   ])
 }
 
+/// An outside account a user can connect to the app: a Connect button, or
+/// the connected account with a way to disconnect. Modals and Home tabs only.
+/// https://docs.slack.dev/reference/block-kit/blocks/auth-provider-block
+pub type AuthProviderBlock {
+  AuthProviderBlock(
+    /// Identifies the provider. Sent as the `value` of a click. Maximum 150
+    /// characters.
+    value: String,
+    /// The provider's name. Maximum 75 characters.
+    name: PlainText,
+    /// Whether the user is connected. Slack records this as the user's status.
+    is_connected: Bool,
+    /// What connecting enables, shown until the user is connected. Maximum
+    /// 150 characters.
+    description: Option(PlainText),
+    /// The provider's icon, an https URL. Defaults to the app's avatar.
+    icon_url: Option(String),
+    /// Opened when the user clicks Connect. Its host must be listed in the
+    /// manifest's `features.user_connections.auth_hosts`.
+    auth_url: Option(String),
+    /// Opened when the user clicks Disconnect, under the same rule as
+    /// `auth_url`.
+    disconnect_url: Option(String),
+    /// The connected account's name. Slack keeps it for up to an hour and
+    /// never saves it with a view, so send it every time. Maximum 75
+    /// characters.
+    connected_identity: Option(PlainText),
+    /// More about the connection, such as an org. Kept like
+    /// `connected_identity`. Maximum 75 characters.
+    connected_context: Option(PlainText),
+    /// An overflow menu shown when connected. Slack adds Disconnect as its
+    /// first option, with the value `auth_provider_disconnect`.
+    accessory: Option(Element),
+    /// Blocks shown by clients that don't know this block.
+    fallback: Option(List(Block)),
+    block_id: Option(String),
+  )
+}
+
+/// Decodes `AuthProviderBlock` from json.
+pub fn auth_provider_block_decoder() -> decode.Decoder(AuthProviderBlock) {
+  use _ <- decode.optional_field(
+    "type",
+    "auth_provider",
+    codec.constant("auth_provider"),
+  )
+  use v_value <- decode.field("value", decode.string)
+  use v_name <- decode.field("name", decode.recursive(plain_text_decoder))
+  use v_is_connected <- decode.field("is_connected", decode.bool)
+  use v_description <- codec.optional_field(
+    "description",
+    decode.recursive(plain_text_decoder),
+  )
+  use v_icon_url <- codec.optional_field("icon_url", decode.string)
+  use v_auth_url <- codec.optional_field("auth_url", decode.string)
+  use v_disconnect_url <- codec.optional_field("disconnect_url", decode.string)
+  use v_connected_identity <- codec.optional_field(
+    "connected_identity",
+    decode.recursive(plain_text_decoder),
+  )
+  use v_connected_context <- codec.optional_field(
+    "connected_context",
+    decode.recursive(plain_text_decoder),
+  )
+  use v_accessory <- codec.optional_field(
+    "accessory",
+    decode.recursive(element_decoder),
+  )
+  use v_fallback <- codec.optional_field(
+    "fallback",
+    decode.list(decode.recursive(block_decoder)),
+  )
+  use v_block_id <- codec.optional_field("block_id", decode.string)
+  decode.success(AuthProviderBlock(
+    value: v_value,
+    name: v_name,
+    is_connected: v_is_connected,
+    description: v_description,
+    icon_url: v_icon_url,
+    auth_url: v_auth_url,
+    disconnect_url: v_disconnect_url,
+    connected_identity: v_connected_identity,
+    connected_context: v_connected_context,
+    accessory: v_accessory,
+    fallback: v_fallback,
+    block_id: v_block_id,
+  ))
+}
+
+/// Encodes `AuthProviderBlock` as json.
+pub fn auth_provider_block_to_json(it: AuthProviderBlock) -> json.Json {
+  codec.object([
+    codec.field("type", json.string("auth_provider")),
+    codec.field("value", json.string(it.value)),
+    codec.field("name", plain_text_to_json(it.name)),
+    codec.field("is_connected", json.bool(it.is_connected)),
+    codec.optional("description", it.description, plain_text_to_json),
+    codec.optional("icon_url", it.icon_url, json.string),
+    codec.optional("auth_url", it.auth_url, json.string),
+    codec.optional("disconnect_url", it.disconnect_url, json.string),
+    codec.optional(
+      "connected_identity",
+      it.connected_identity,
+      plain_text_to_json,
+    ),
+    codec.optional(
+      "connected_context",
+      it.connected_context,
+      plain_text_to_json,
+    ),
+    codec.optional("accessory", it.accessory, element_to_json),
+    codec.optional("fallback", it.fallback, codec.list(block_to_json)),
+    codec.optional("block_id", it.block_id, json.string),
+  ])
+}
+
 /// A horizontally scrolling list of 1 to 10 card blocks.
 /// https://docs.slack.dev/reference/block-kit/blocks/carousel-block
 pub type CarouselBlock {
@@ -6126,6 +6242,7 @@ pub fn video_block_to_json(it: VideoBlock) -> json.Json {
 pub type Block {
   Actions(ActionsBlock)
   Alert(AlertBlock)
+  AuthProvider(AuthProviderBlock)
   Call(CallBlock)
   Card(CardBlock)
   Carousel(CarouselBlock)
@@ -6161,6 +6278,8 @@ pub fn block_decoder() -> decode.Decoder(Block) {
   case tag {
     "actions" -> decode.map(decode.recursive(actions_block_decoder), Actions)
     "alert" -> decode.map(decode.recursive(alert_block_decoder), Alert)
+    "auth_provider" ->
+      decode.map(decode.recursive(auth_provider_block_decoder), AuthProvider)
     "call" -> decode.map(decode.recursive(call_block_decoder), Call)
     "card" -> decode.map(decode.recursive(card_block_decoder), Card)
     "carousel" -> decode.map(decode.recursive(carousel_block_decoder), Carousel)
@@ -6203,6 +6322,7 @@ pub fn block_to_json(it: Block) -> json.Json {
   case it {
     Actions(inner) -> actions_block_to_json(inner)
     Alert(inner) -> alert_block_to_json(inner)
+    AuthProvider(inner) -> auth_provider_block_to_json(inner)
     Call(inner) -> call_block_to_json(inner)
     Card(inner) -> card_block_to_json(inner)
     Carousel(inner) -> carousel_block_to_json(inner)
@@ -6265,6 +6385,40 @@ pub fn actions(
 /// Attributes: `alert.level`, `alert.block_id`.
 pub fn alert(text text: Text, with attrs: List(Attr(AlertBlock))) -> Block {
   Alert(apply(AlertBlock(text: text, level: None, block_id: None), attrs))
+}
+
+/// An outside account a user can connect to the app: a Connect button, or
+/// the connected account with a way to disconnect. Modals and Home tabs only.
+/// https://docs.slack.dev/reference/block-kit/blocks/auth-provider-block
+///
+/// Attributes: `auth_provider.description`, `auth_provider.icon_url`,
+/// `auth_provider.auth_url`, `auth_provider.disconnect_url`,
+/// `auth_provider.connected_identity`, `auth_provider.connected_context`,
+/// `auth_provider.accessory`, `auth_provider.fallback`,
+/// `auth_provider.block_id`.
+pub fn auth_provider(
+  value value: String,
+  name name: String,
+  is_connected is_connected: Bool,
+  with attrs: List(Attr(AuthProviderBlock)),
+) -> Block {
+  AuthProvider(apply(
+    AuthProviderBlock(
+      value: value,
+      name: PlainText(text: name, emoji: None),
+      is_connected: is_connected,
+      description: None,
+      icon_url: None,
+      auth_url: None,
+      disconnect_url: None,
+      connected_identity: None,
+      connected_context: None,
+      accessory: None,
+      fallback: None,
+      block_id: None,
+    ),
+    attrs,
+  ))
 }
 
 /// A Call registered with `calls.add`. Only messages and `chat.unfurl` can
@@ -6754,3 +6908,10 @@ pub fn feedback_buttons(
     action_id: Some(action_id),
   ))
 }
+
+/// The `action_id` of a click on an auth provider block's Connect button.
+pub const auth_provider_connect = "auth_provider_connect"
+
+/// The `action_id` of a click on an auth provider block's Disconnect
+/// button, and the value of the Disconnect option Slack adds to its menu.
+pub const auth_provider_disconnect = "auth_provider_disconnect"

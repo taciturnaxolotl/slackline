@@ -241,11 +241,56 @@ method apps.uninstall {
   response Nil
 }
 
+method apps.user.connection.bulkUpdate {
+  response {
+    /// The users whose status changed.
+    changed_user_ids: List(String)?
+    failures: List(UserConnectionFailure)?
+  }
+}
+
+method apps.user.connection.requestAuth {
+  args {
+    primary_provider: AuthProvider
+  }
+  response {
+    # Seen live; the schema lists no fields.
+    /// Warning codes joined by commas: `auth_modal_not_found` when the user
+    /// has no connect modal open, `connection_status_unchanged` when the
+    /// status was already this one. The call succeeded all the same.
+    warning: String?
+    response_metadata: ResponseMetadata?
+  }
+}
+
 method apps.user.connection.update {
   args {
     status: UserConnectionStatus
   }
   response Nil
+}
+
+# The docs give it the fields of an auth provider block, without `type`,
+# `block_id` and `fallback`.
+/// The connection `apps.user.connection.requestAuth` shows. An auth provider
+/// block describes each field.
+record AuthProvider {
+  value: String
+  name: PlainText
+  is_connected: Bool
+  description: PlainText?
+  icon_url: String?
+  auth_url: String?
+  disconnect_url: String?
+  connected_identity: PlainText?
+  connected_context: PlainText?
+  accessory: Element?
+}
+
+/// A user `apps.user.connection.bulkUpdate` could not update.
+record UserConnectionFailure {
+  user_id: String
+  error: String
 }
 
 /// Whether a user is connected to the app.

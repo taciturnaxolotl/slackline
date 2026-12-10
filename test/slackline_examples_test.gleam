@@ -898,6 +898,24 @@ pub fn apps_manifest_validate_0_test() {
     )
 }
 
+/// apps.user.connection.bulkUpdate: Typical success response
+pub fn apps_user_connection_bulk_update_0_test() {
+  let assert Ok(_) =
+    json.parse(
+      "{\"changed_user_ids\":[\"U01ABCDEF\"],\"failures\":[{\"error\":\"user_not_found\",\"user_id\":\"U09ZZZZZZ\"}],\"ok\":true}",
+      api_apps.user_connection_bulk_update_response_decoder(),
+    )
+}
+
+/// apps.user.connection.requestAuth: Typical success response
+pub fn apps_user_connection_request_auth_0_test() {
+  let assert Ok(_) =
+    json.parse(
+      "{\"ok\":true}",
+      api_apps.user_connection_request_auth_response_decoder(),
+    )
+}
+
 /// assistant.search.context: Typical success response
 pub fn assistant_search_context_0_test() {
   let assert Ok(_) =

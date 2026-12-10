@@ -27,6 +27,8 @@ import gleam/string
 import gleam/uri
 import mist
 import slackline
+import slackline/api/apps
+import slackline/api/apps/user_connection_request_auth
 import slackline/api/assistant
 import slackline/api/assistant/threads_set_suggested_prompts as set_suggested_prompts
 import slackline/api/chat
@@ -222,6 +224,62 @@ fn client() -> slackline.Client {
   slackline.new(tokens.bot)
 }
 
+fn connection_file(user: String) -> String {
+  env.state_dir() <> "/connected-" <> user
+}
+
+/// Whether the test's pretend account is connected for `user`.
+fn is_connected(user: String) -> Bool {
+  env.read_file(connection_file(user)) == Ok("yes")
+}
+
+/// The pretend account the connect modal shows.
+fn provider(connected: Bool) -> apps.AuthProvider {
+  let provider =
+    apps.auth_provider(
+      value: "slackline",
+      name: "slackline account",
+      is_connected: connected,
+    )
+  case connected {
+    True ->
+      apps.AuthProvider(
+        ..provider,
+        connected_identity: Some(block.plain_text("krn@example.com")),
+      )
+    False ->
+      apps.AuthProvider(
+        ..provider,
+        description: Some(block.plain_text("A pretend account, for the tests.")),
+      )
+  }
+}
+
+/// Record `user` as connected or not, and show it in their open modal.
+fn connect(user: String, connected: Bool) -> Nil {
+  let _ =
+    env.write_file(connection_file(user), case connected {
+      True -> "yes"
+      False -> "no"
+    })
+  apps.user_connection_request_auth(provider(connected))
+  |> user_connection_request_auth.user_id(user)
+  |> httpc.send(client())
+  |> report("apps.user.connection.requestAuth (update)", _)
+}
+
+/// Handles a click in the connect modal. There is no sign-in url, so a
+/// Connect click itself stands in for signing in.
+fn connection_click(
+  connected: Bool,
+) -> fn(interaction.BlockAction, interaction.BlockActionsPayload) -> app.Ack {
+  fn(action, payload: interaction.BlockActionsPayload) {
+    io.println("  action: " <> string.inspect(action))
+    use <- app.ack_then
+    connect(payload.user.id, connected)
+  }
+}
+
 fn report(label: String, result: Result(a, slackline.Error)) -> Nil {
   case result {
     Ok(_) -> io.println("  " <> label <> ": ok")
@@ -391,6 +449,8 @@ pub fn router(info: env.AppInfo) -> app.App {
       None -> io.println("  no response_url")
     }
   })
+  |> app.action(block.auth_provider_connect, connection_click(True))
+  |> app.action(block.auth_provider_disconnect, connection_click(False))
   |> app.on_interaction(fn(payload) {
     io.println("  unrouted interaction: " <> string.inspect(payload))
     app.ack()
@@ -405,6 +465,26 @@ pub fn router(info: env.AppInfo) -> app.App {
       None -> Nil
     }
     case event {
+      event.UserConnectionStatusRequested(user:, ..) ->
+        apps.user_connection_update(
+          user_id: user,
+          status: case is_connected(user) {
+            True -> apps.Connected
+            False -> apps.Disconnected
+          },
+        )
+        |> httpc.send(client())
+        |> report("apps.user.connection.update", _)
+      event.UserConnection(
+        subtype: Some(event.UserConnect),
+        user:,
+        trigger_id: Some(trigger_id),
+        ..,
+      ) ->
+        apps.user_connection_request_auth(provider(is_connected(user)))
+        |> user_connection_request_auth.trigger_id(trigger_id)
+        |> httpc.send(client())
+        |> report("apps.user.connection.requestAuth (open)", _)
       event.AppHomeOpened(user: Some(user), tab: Some("home"), ..) ->
         views.publish(user_id: user, view: home(user))
         |> httpc.send(client())

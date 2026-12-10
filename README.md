@@ -127,6 +127,8 @@ app.function("summarize", fn(execution) {
 })
 ```
 
+For Slack's standardized app authentication, answer a `user_connection` event with `apps.user_connection_request_auth` and a `user_connection_status_requested` event with `apps.user_connection_update`. `block.auth_provider` shows a provider in a modal or Home tab of your own, and its clicks reach `app.action(block.auth_provider_connect, ..)` and `app.action(block.auth_provider_disconnect, ..)`.
+
 `app.assistant_message` handles what a user writes in a thread of your AI app's split view. Handle `assistant_thread_started` and `assistant_thread_context_changed` with `on_event`, and answer with `assistant.threads_set_status` and friends or a `slackline/stream` reply.
 
 ### Socket Mode

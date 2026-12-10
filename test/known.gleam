@@ -32,6 +32,8 @@ pub fn block(value: Block) -> Bool {
     block.UnknownBlock(..) -> False
     block.Actions(it) -> list.all(it.elements, element)
     block.Alert(it) -> text(it.text)
+    block.AuthProvider(it) ->
+      optional(it.accessory, element) && optional(it.fallback, blocks)
     block.Card(it) ->
       optional(it.hero_image, element)
       && optional(it.icon, element)
