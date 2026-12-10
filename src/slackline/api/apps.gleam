@@ -989,7 +989,7 @@ pub type IconSet
 /// Documented errors: `app_edit_disabled`, `app_not_owned_by_manager_app`,
 /// `error_bad_format`, `icon_not_accessible`, `invalid_app`, `invalid_app_id`,
 /// `invalid_icon_size`, `invalid_parameters`, `missing_arguments`,
-/// `unable_to_open_file`.
+/// `restricted_action`, `unable_to_open_file`.
 pub fn icon_set(app_id app_id: String) -> slackline.Call(IconSet, Nil) {
   slackline.call(
     "apps.icon.set",
@@ -1099,7 +1099,7 @@ pub fn manifest_create_response_decoder() -> decode.Decoder(
 /// `failed_generating_app_token`, `feature_not_enabled`, `invalid_app`,
 /// `invalid_manager_app`, `invalid_manifest`, `invalid_team_id`,
 /// `managed_app_limit_reached`, `not_in_team`, `oauth_metadata_not_found`,
-/// `socket_mode_not_enabled`, `unknown_method`.
+/// `restricted_action`, `socket_mode_not_enabled`, `unknown_method`.
 pub fn manifest_create(
   manifest manifest: value.Value,
 ) -> slackline.Call(ManifestCreate, ManifestCreateResponse) {
@@ -1126,7 +1126,8 @@ pub type ManifestDelete
 /// Rate limit tier: `t2`.
 ///
 /// Documented errors: `app_not_eligible`, `app_not_found`,
-/// `app_not_owned_by_manager_app`, `invalid_app_id`, `published_app_only`.
+/// `app_not_owned_by_manager_app`, `invalid_app_id`, `published_app_only`,
+/// `restricted_action`.
 pub fn manifest_delete(
   app_id app_id: String,
 ) -> slackline.Call(ManifestDelete, Nil) {
@@ -1230,7 +1231,7 @@ pub fn manifest_update_response_decoder() -> decode.Decoder(
 /// `dynamic_client_registration_rejected`, `failed_adding_collaborator`,
 /// `failed_creating_app`, `failed_datastore_operation`, `invalid_app`,
 /// `invalid_app_id`, `invalid_manifest`, `oauth_metadata_not_found`,
-/// `unknown_method`.
+/// `restricted_action`, `unknown_method`.
 pub fn manifest_update(
   manifest manifest: value.Value,
   app_id app_id: String,

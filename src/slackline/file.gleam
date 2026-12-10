@@ -115,6 +115,7 @@ pub type File {
     /// exact.
     reactions: Option(List(common.Reaction)),
     has_rich_preview: Option(Bool),
+    is_modified_by_ai: Option(Bool),
     /// Alternative text for image files.
     alt_txt: Option(String),
     /// Whether the file was AI-generated.
@@ -391,6 +392,10 @@ pub fn file_decoder() -> decode.Decoder(File) {
   )
   use v_has_rich_preview <- codec.optional_field(
     "has_rich_preview",
+    decode.bool,
+  )
+  use v_is_modified_by_ai <- codec.optional_field(
+    "is_modified_by_ai",
     decode.bool,
   )
   use v_alt_txt <- codec.optional_field("alt_txt", decode.string)
@@ -865,6 +870,7 @@ pub fn file_decoder() -> decode.Decoder(File) {
     pinned_to: v_pinned_to,
     reactions: v_reactions,
     has_rich_preview: v_has_rich_preview,
+    is_modified_by_ai: v_is_modified_by_ai,
     alt_txt: v_alt_txt,
     ai_generated: v_ai_generated,
     media_display_type: v_media_display_type,
@@ -1095,6 +1101,7 @@ pub fn file_to_json(it: File) -> json.Json {
       codec.list(common.reaction_to_json),
     ),
     codec.optional("has_rich_preview", it.has_rich_preview, json.bool),
+    codec.optional("is_modified_by_ai", it.is_modified_by_ai, json.bool),
     codec.optional("alt_txt", it.alt_txt, json.string),
     codec.optional("ai_generated", it.ai_generated, json.bool),
     codec.optional("media_display_type", it.media_display_type, json.string),

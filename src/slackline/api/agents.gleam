@@ -127,6 +127,9 @@ pub type CodeChannelProperties {
     context_bar_items: Option(List(ContextBarItem)),
     /// Records which message in the channel represents the current summary.
     summary_message: Option(SummaryMessage),
+    /// The PR status of the channel as a whole. Your app sets it; Slack never
+    /// changes it.
+    pr_status: Option(PrStatus),
   )
 }
 
@@ -142,9 +145,11 @@ pub fn code_channel_properties_decoder() -> decode.Decoder(
     "summary_message",
     decode.recursive(summary_message_decoder),
   )
+  use v_pr_status <- codec.optional_field("pr_status", pr_status_decoder())
   decode.success(CodeChannelProperties(
     context_bar_items: v_context_bar_items,
     summary_message: v_summary_message,
+    pr_status: v_pr_status,
   ))
 }
 
@@ -161,7 +166,63 @@ pub fn code_channel_properties_to_json(it: CodeChannelProperties) -> json.Json {
       it.summary_message,
       summary_message_to_json,
     ),
+    codec.optional("pr_status", it.pr_status, pr_status_to_json),
   ])
+}
+
+/// The PR status of a code channel, a rollup of all its pull requests.
+pub type PrStatus {
+  /// A pull request is ready for review.
+  PrOpen
+  /// The open pull requests are drafts.
+  PrDraft
+  /// `merged`
+  PrMerged
+  /// `closed`
+  PrClosed
+  /// An open pull request needs the user.
+  PrBlocked
+  /// Clears the status.
+  PrCleared
+}
+
+/// The json string of `PrStatus`.
+pub fn pr_status_to_string(it: PrStatus) -> String {
+  case it {
+    PrOpen -> "open"
+    PrDraft -> "draft"
+    PrMerged -> "merged"
+    PrClosed -> "closed"
+    PrBlocked -> "blocked"
+    PrCleared -> ""
+  }
+}
+
+/// Parses `PrStatus` from its json string.
+pub fn pr_status_from_string(string: String) -> Result(PrStatus, Nil) {
+  case string {
+    "open" -> Ok(PrOpen)
+    "draft" -> Ok(PrDraft)
+    "merged" -> Ok(PrMerged)
+    "closed" -> Ok(PrClosed)
+    "blocked" -> Ok(PrBlocked)
+    "" -> Ok(PrCleared)
+    _ -> Error(Nil)
+  }
+}
+
+/// Decodes `PrStatus` from a json string.
+pub fn pr_status_decoder() -> decode.Decoder(PrStatus) {
+  use string <- decode.then(decode.string)
+  case pr_status_from_string(string) {
+    Ok(parsed) -> decode.success(parsed)
+    Error(Nil) -> decode.failure(PrOpen, "PrStatus")
+  }
+}
+
+/// Encodes `PrStatus` as a json string.
+pub fn pr_status_to_json(it: PrStatus) -> json.Json {
+  json.string(pr_status_to_string(it))
 }
 
 /// The external resource an agent session is centered on.
@@ -235,12 +296,20 @@ pub type AgentSessionView {
   AgentSessionView(
     /// Encoded channel tab ID.
     view_id: String,
-    /// View type: `html`, `diff`, `block_kit` or `canvas`.
+    /// View type: `html`, `diff`, `block_kit`, `canvas`, `list` or
+    /// `pull_request`.
     type_: Option(String),
-    /// Agent-assigned stable key. Absent for diff views.
+    /// Agent-assigned stable key. Absent for the Code tab diff, canvases and
+    /// lists.
     view_key: Option(String),
-    /// Encoded ID of the backing file.
+    /// Encoded ID of the backing file, canvas or list. Absent for pull
+    /// requests.
     file_id: Option(String),
+    /// The pull request's URL, for `pull_request` views.
+    pr_url: Option(String),
+    /// The agent bot that created the view, and the only one that can update
+    /// it.
+    owner_bot_user_id: Option(String),
     /// Display label for the view tab.
     name: Option(String),
     /// Display label for the view tab (the name used in the response example).
@@ -258,6 +327,11 @@ pub fn agent_session_view_decoder() -> decode.Decoder(AgentSessionView) {
   use v_type_ <- codec.optional_field("type", decode.string)
   use v_view_key <- codec.optional_field("view_key", decode.string)
   use v_file_id <- codec.optional_field("file_id", decode.string)
+  use v_pr_url <- codec.optional_field("pr_url", decode.string)
+  use v_owner_bot_user_id <- codec.optional_field(
+    "owner_bot_user_id",
+    decode.string,
+  )
   use v_name <- codec.optional_field("name", decode.string)
   use v_label <- codec.optional_field("label", decode.string)
   use v_content_version <- codec.optional_field(
@@ -270,6 +344,8 @@ pub fn agent_session_view_decoder() -> decode.Decoder(AgentSessionView) {
     type_: v_type_,
     view_key: v_view_key,
     file_id: v_file_id,
+    pr_url: v_pr_url,
+    owner_bot_user_id: v_owner_bot_user_id,
     name: v_name,
     label: v_label,
     content_version: v_content_version,
@@ -284,6 +360,8 @@ pub fn agent_session_view_to_json(it: AgentSessionView) -> json.Json {
     codec.optional("type", it.type_, json.string),
     codec.optional("view_key", it.view_key, json.string),
     codec.optional("file_id", it.file_id, json.string),
+    codec.optional("pr_url", it.pr_url, json.string),
+    codec.optional("owner_bot_user_id", it.owner_bot_user_id, json.string),
     codec.optional("name", it.name, json.string),
     codec.optional("label", it.label, json.string),
     codec.optional("content_version", it.content_version, json.int),
@@ -470,6 +548,63 @@ pub fn agent_status_decoder() -> decode.Decoder(AgentStatus) {
 /// Encodes `AgentStatus` as a json string.
 pub fn agent_status_to_json(it: AgentStatus) -> json.Json {
   json.string(agent_status_to_string(it))
+}
+
+/// The kind of view `agents.conversations.setView` creates or updates.
+pub type SessionViewType {
+  /// An HTML document, from `content` or `file_id`.
+  HtmlView
+  /// A diff, from `content`. Without a `view_key` it fills the Code tab.
+  DiffView
+  /// Block Kit, from `blocks`.
+  BlockKitView
+  /// A canvas, from `canvas_id`.
+  CanvasView
+  /// A Slack List, from `list_id`.
+  ListView
+  /// A pull request on github.com, from `pr_url` and `view_key`.
+  PullRequestView
+}
+
+/// The json string of `SessionViewType`.
+pub fn session_view_type_to_string(it: SessionViewType) -> String {
+  case it {
+    HtmlView -> "html"
+    DiffView -> "diff"
+    BlockKitView -> "block_kit"
+    CanvasView -> "canvas"
+    ListView -> "list"
+    PullRequestView -> "pull_request"
+  }
+}
+
+/// Parses `SessionViewType` from its json string.
+pub fn session_view_type_from_string(
+  string: String,
+) -> Result(SessionViewType, Nil) {
+  case string {
+    "html" -> Ok(HtmlView)
+    "diff" -> Ok(DiffView)
+    "block_kit" -> Ok(BlockKitView)
+    "canvas" -> Ok(CanvasView)
+    "list" -> Ok(ListView)
+    "pull_request" -> Ok(PullRequestView)
+    _ -> Error(Nil)
+  }
+}
+
+/// Decodes `SessionViewType` from a json string.
+pub fn session_view_type_decoder() -> decode.Decoder(SessionViewType) {
+  use string <- decode.then(decode.string)
+  case session_view_type_from_string(string) {
+    Ok(parsed) -> decode.success(parsed)
+    Error(Nil) -> decode.failure(HtmlView, "SessionViewType")
+  }
+}
+
+/// Encodes `SessionViewType` as a json string.
+pub fn session_view_type_to_json(it: SessionViewType) -> json.Json {
+  json.string(session_view_type_to_string(it))
 }
 
 /// The access the channel gets to a view.
@@ -679,7 +814,9 @@ pub type ConversationsListViews
 /// A successful response from `agents.conversations.listViews`.
 pub type ConversationsListViewsResponse {
   ConversationsListViewsResponse(
-    /// All views in the channel (up to 5).
+    /// Every view attached to the channel, of every type, in creation order.
+    session_views: Option(List(AgentSessionView)),
+    /// Legacy: the channel's `html` views only. Use `session_views`.
     views: Option(List(AgentSessionView)),
   )
 }
@@ -688,11 +825,18 @@ pub type ConversationsListViewsResponse {
 pub fn conversations_list_views_response_decoder() -> decode.Decoder(
   ConversationsListViewsResponse,
 ) {
+  use v_session_views <- codec.optional_field(
+    "session_views",
+    decode.list(decode.recursive(agent_session_view_decoder)),
+  )
   use v_views <- codec.optional_field(
     "views",
     decode.list(decode.recursive(agent_session_view_decoder)),
   )
-  decode.success(ConversationsListViewsResponse(views: v_views))
+  decode.success(ConversationsListViewsResponse(
+    session_views: v_session_views,
+    views: v_views,
+  ))
 }
 
 /// [`agents.conversations.listViews`](https://docs.slack.dev/reference/methods/agents.conversations.listViews):
@@ -755,8 +899,9 @@ pub fn conversations_remove_view_response_decoder() -> decode.Decoder(
 ///
 /// Rate limit tier: `t3`.
 ///
-/// Documented errors: `channel_not_found`, `not_agent_channel`,
-/// `not_authorized`, `not_view_owner`, `view_not_found`, `view_remove_failed`.
+/// Documented errors: `ambiguous_view_key`, `channel_not_found`,
+/// `not_agent_channel`, `not_authorized`, `not_view_owner`, `view_not_found`,
+/// `view_remove_failed`.
 pub fn conversations_remove_view(
   channel_id channel_id: String,
 ) -> slackline.Call(ConversationsRemoveView, ConversationsRemoveViewResponse) {
@@ -925,10 +1070,11 @@ pub fn conversations_set_properties_response_decoder() -> decode.Decoder(
 ///
 /// Bot token scopes: `code_channels:manage`.
 ///
-/// Rate limit tier: `t3`.
+/// Rate limit tier: `t4`.
 ///
-/// Documented errors: `channel_not_found`, `invalid_status`, `invalid_title`,
-/// `no_properties_provided`, `not_agent_channel`, `not_authorized`,
+/// Documented errors: `channel_not_found`, `invalid_pr_status`,
+/// `invalid_status`, `invalid_title`, `no_properties_provided`,
+/// `not_agent_channel`, `not_authorized`, `pr_link_failed`,
 /// `summary_message_not_found`, `too_many_context_bar_items`.
 pub fn conversations_set_properties(
   channel_id channel_id: String,
@@ -960,10 +1106,18 @@ pub type ConversationsSetViewResponse {
     file_id: Option(String),
     /// Encoded ID of the canvas, for `canvas` views.
     canvas_id: Option(String),
+    /// Encoded ID of the Slack List, for `list` views.
+    list_id: Option(String),
+    /// The pull request's URL in canonical form, for `pull_request` views.
+    pr_url: Option(String),
     /// Server-assigned content version, bumped on each update.
     content_version: Option(Int),
-    /// View type: `html`, `diff`, `block_kit` or `canvas`.
+    /// View type: `html`, `diff`, `block_kit`, `canvas`, `list` or
+    /// `pull_request`.
     type_: Option(String),
+    /// `github_not_connected` when a pull request view was saved but can't
+    /// load yet, since the Slack Code GitHub App isn't on its repository.
+    warning: Option(String),
   )
 }
 
@@ -975,24 +1129,31 @@ pub fn conversations_set_view_response_decoder() -> decode.Decoder(
   use v_view_id <- decode.field("view_id", decode.string)
   use v_file_id <- codec.optional_field("file_id", decode.string)
   use v_canvas_id <- codec.optional_field("canvas_id", decode.string)
+  use v_list_id <- codec.optional_field("list_id", decode.string)
+  use v_pr_url <- codec.optional_field("pr_url", decode.string)
   use v_content_version <- codec.optional_field(
     "content_version",
     codec.int_decoder(),
   )
   use v_type_ <- codec.optional_field("type", decode.string)
+  use v_warning <- codec.optional_field("warning", decode.string)
   decode.success(ConversationsSetViewResponse(
     channel_id: v_channel_id,
     view_id: v_view_id,
     file_id: v_file_id,
     canvas_id: v_canvas_id,
+    list_id: v_list_id,
+    pr_url: v_pr_url,
     content_version: v_content_version,
     type_: v_type_,
+    warning: v_warning,
   ))
 }
 
 /// [`agents.conversations.setView`](https://docs.slack.dev/reference/methods/agents.conversations.setView):
 /// Creates or updates a view in a code channel. Views can render HTML, diffs,
-/// Block Kit, or canvases as tabs alongside the conversation.
+/// Block Kit, canvases, Slack Lists, or GitHub pull requests as tabs alongside
+/// the conversation.
 ///
 /// `agents.ConversationsSetView` identifies this method in `slackline.Call`.
 ///
@@ -1003,11 +1164,18 @@ pub fn conversations_set_view_response_decoder() -> decode.Decoder(
 ///
 /// Rate limit tier: `t3`.
 ///
-/// Documented errors: `canvas_not_found`, `channel_not_found`,
-/// `content_too_large`, `invalid_blocks`, `invalid_csp_domain`,
-/// `invalid_view_type`, `missing_required_arg`, `not_agent_channel`,
-/// `not_authorized`, `not_view_owner`, `too_many_views`,
-/// `view_creation_failed`.
+/// Documented errors: `canvas_not_found`, `canvas_tab_creation_failed`,
+/// `channel_not_found`, `content_file_id_conflict`, `content_too_large`,
+/// `csp_file_id_conflict`, `file_already_attached`,
+/// `file_content_fetch_failed`, `file_editing_disabled`, `file_empty`,
+/// `file_not_found`, `file_not_ready`, `file_sharing_blocked`,
+/// `free_team_canvas_tab_already_exists`, `invalid_blocks`,
+/// `invalid_csp_domain`, `invalid_file_encoding`, `invalid_file_type`,
+/// `invalid_pr_url`, `invalid_view_type`, `list_not_found`,
+/// `missing_required_arg`, `not_agent_channel`, `not_authorized`,
+/// `not_view_owner`, `pr_link_failed`, `properties_update_failed`,
+/// `too_many_pull_request_views`, `too_many_views`, `unsupported_pr_host`,
+/// `view_creation_failed`, `view_source_conflict`, `github_not_connected`.
 pub fn conversations_set_view(
   channel_id channel_id: String,
 ) -> slackline.Call(ConversationsSetView, ConversationsSetViewResponse) {
@@ -1113,7 +1281,7 @@ pub fn sessions_set_status_response_decoder() -> decode.Decoder(
 ///
 /// Bot token scopes: `chat:write`.
 ///
-/// Rate limit tier: `t3`.
+/// Rate limit tier: `t5`.
 ///
 /// Documented errors: `channel_not_found`, `feature_disabled`,
 /// `invalid_status`, `not_authorized`, `thread_ts_not_allowed`,

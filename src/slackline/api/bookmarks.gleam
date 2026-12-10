@@ -13,6 +13,8 @@ pub type Bookmark {
   Bookmark(
     /// The bookmark ID.
     id: String,
+    /// The folder the bookmark is in, a `local_folder` bookmark.
+    parent_id: Option(String),
     /// The channel the bookmark belongs to.
     channel_id: Option(String),
     /// Title of the bookmark.
@@ -23,7 +25,8 @@ pub type Bookmark {
     emoji: Option(String),
     /// URL of the bookmark's icon.
     icon_url: Option(String),
-    /// The type of the bookmark, such as `link`.
+    /// The type of the bookmark, such as `link`, or `local_folder` for a
+    /// folder.
     bookmark_type: Option(String),
     /// ID of the bookmarked entity, for message and file bookmarks.
     entity_id: Option(String),
@@ -41,12 +44,14 @@ pub type Bookmark {
     shortcut_id: Option(String),
     /// ID of the app, for app bookmarks.
     app_id: Option(String),
+    app_action_id: Option(String),
   )
 }
 
 /// Decodes `Bookmark` from json.
 pub fn bookmark_decoder() -> decode.Decoder(Bookmark) {
   use v_id <- decode.field("id", decode.string)
+  use v_parent_id <- codec.optional_field("parent_id", decode.string)
   use v_channel_id <- codec.optional_field("channel_id", decode.string)
   use v_title <- codec.optional_field("title", decode.string)
   use v_link <- codec.optional_field("link", decode.string)
@@ -73,8 +78,10 @@ pub fn bookmark_decoder() -> decode.Decoder(Bookmark) {
   )
   use v_shortcut_id <- codec.optional_field("shortcut_id", decode.string)
   use v_app_id <- codec.optional_field("app_id", decode.string)
+  use v_app_action_id <- codec.optional_field("app_action_id", decode.string)
   decode.success(Bookmark(
     id: v_id,
+    parent_id: v_parent_id,
     channel_id: v_channel_id,
     title: v_title,
     link: v_link,
@@ -89,6 +96,7 @@ pub fn bookmark_decoder() -> decode.Decoder(Bookmark) {
     last_updated_by_team_id: v_last_updated_by_team_id,
     shortcut_id: v_shortcut_id,
     app_id: v_app_id,
+    app_action_id: v_app_action_id,
   ))
 }
 
@@ -96,6 +104,7 @@ pub fn bookmark_decoder() -> decode.Decoder(Bookmark) {
 pub fn bookmark_to_json(it: Bookmark) -> json.Json {
   codec.object([
     codec.field("id", json.string(it.id)),
+    codec.optional("parent_id", it.parent_id, json.string),
     codec.optional("channel_id", it.channel_id, json.string),
     codec.optional("title", it.title, json.string),
     codec.optional("link", it.link, json.string),
@@ -118,6 +127,7 @@ pub fn bookmark_to_json(it: Bookmark) -> json.Json {
     ),
     codec.optional("shortcut_id", it.shortcut_id, json.string),
     codec.optional("app_id", it.app_id, json.string),
+    codec.optional("app_action_id", it.app_action_id, json.string),
   ])
 }
 
@@ -304,8 +314,9 @@ pub type Remove
 ///
 /// Rate limit tier: `t2`.
 ///
-/// Documented errors: `channel_not_found`, `invalid_bookmark_type`,
-/// `not_found`, `permission_denied`, `restricted_action`, `user_not_found`.
+/// Documented errors: `channel_not_found`, `folder_not_empty`,
+/// `invalid_bookmark_type`, `not_found`, `permission_denied`,
+/// `restricted_action`, `user_not_found`.
 pub fn remove() -> slackline.Call(Remove, Nil) {
   slackline.call("bookmarks.remove", [], decode.success(Nil))
 }

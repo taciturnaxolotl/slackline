@@ -58,7 +58,7 @@ pub fn access_level(
   )
 }
 
-/// Id of this bookmark's parent
+/// ID of the folder to add this link to. Must be a `local_folder` bookmark.
 pub fn parent_id(
   call: slackline.Call(bookmarks.Add, r),
   parent_id: String,

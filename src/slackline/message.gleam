@@ -19,6 +19,122 @@ import slackline/file
 import slackline/internal/codec
 import slackline/value
 
+/// One agent's part in an agent session.
+pub type AgentSessionAgent {
+  AgentSessionAgent(
+    agent_bot_user_id: Option(String),
+    /// Whether the user can stop the agent now.
+    is_stoppable: Option(Bool),
+    /// `active`, `processing`, `suspended` or `closed`.
+    status: Option(String),
+    /// When `processing` times out, in Unix seconds.
+    date_status_processing_expire: Option(Int),
+  )
+}
+
+/// Decodes `AgentSessionAgent` from json.
+pub fn agent_session_agent_decoder() -> decode.Decoder(AgentSessionAgent) {
+  use v_agent_bot_user_id <- codec.optional_field(
+    "agent_bot_user_id",
+    decode.string,
+  )
+  use v_is_stoppable <- codec.optional_field("is_stoppable", decode.bool)
+  use v_status <- codec.optional_field("status", decode.string)
+  use v_date_status_processing_expire <- codec.optional_field(
+    "date_status_processing_expire",
+    codec.int_decoder(),
+  )
+  decode.success(AgentSessionAgent(
+    agent_bot_user_id: v_agent_bot_user_id,
+    is_stoppable: v_is_stoppable,
+    status: v_status,
+    date_status_processing_expire: v_date_status_processing_expire,
+  ))
+}
+
+/// Encodes `AgentSessionAgent` as json.
+pub fn agent_session_agent_to_json(it: AgentSessionAgent) -> json.Json {
+  codec.object([
+    codec.optional("agent_bot_user_id", it.agent_bot_user_id, json.string),
+    codec.optional("is_stoppable", it.is_stoppable, json.bool),
+    codec.optional("status", it.status, json.string),
+    codec.optional(
+      "date_status_processing_expire",
+      it.date_status_processing_expire,
+      json.int,
+    ),
+  ])
+}
+
+/// The agent session of a thread, as its first message carries it.
+pub type MessageAgentSession {
+  MessageAgentSession(
+    /// The session's status, across its agents.
+    status: Option(String),
+    agent_bot_user_ids: Option(List(String)),
+    agent_statuses: Option(List(AgentSessionAgent)),
+    /// The user who started the session.
+    encoded_initiator_user_id: Option(String),
+    /// When `processing` times out, in Unix seconds.
+    date_status_processing_expire: Option(Int),
+  )
+}
+
+/// Decodes `MessageAgentSession` from json.
+pub fn message_agent_session_decoder() -> decode.Decoder(MessageAgentSession) {
+  use v_status <- codec.optional_field("status", decode.string)
+  use v_agent_bot_user_ids <- codec.optional_field(
+    "agent_bot_user_ids",
+    decode.list(decode.string),
+  )
+  use v_agent_statuses <- codec.optional_field(
+    "agent_statuses",
+    decode.list(decode.recursive(agent_session_agent_decoder)),
+  )
+  use v_encoded_initiator_user_id <- codec.optional_field(
+    "encoded_initiator_user_id",
+    decode.string,
+  )
+  use v_date_status_processing_expire <- codec.optional_field(
+    "date_status_processing_expire",
+    codec.int_decoder(),
+  )
+  decode.success(MessageAgentSession(
+    status: v_status,
+    agent_bot_user_ids: v_agent_bot_user_ids,
+    agent_statuses: v_agent_statuses,
+    encoded_initiator_user_id: v_encoded_initiator_user_id,
+    date_status_processing_expire: v_date_status_processing_expire,
+  ))
+}
+
+/// Encodes `MessageAgentSession` as json.
+pub fn message_agent_session_to_json(it: MessageAgentSession) -> json.Json {
+  codec.object([
+    codec.optional("status", it.status, json.string),
+    codec.optional(
+      "agent_bot_user_ids",
+      it.agent_bot_user_ids,
+      codec.list(json.string),
+    ),
+    codec.optional(
+      "agent_statuses",
+      it.agent_statuses,
+      codec.list(agent_session_agent_to_json),
+    ),
+    codec.optional(
+      "encoded_initiator_user_id",
+      it.encoded_initiator_user_id,
+      json.string,
+    ),
+    codec.optional(
+      "date_status_processing_expire",
+      it.date_status_processing_expire,
+      json.int,
+    ),
+  ])
+}
+
 /// A message in a conversation.
 pub type Message {
   Message(
@@ -87,6 +203,10 @@ pub type Message {
     metadata: Option(MessageMetadata),
     /// Context about what the user was viewing (`app_context_changed`).
     app_context: Option(value.Value),
+    /// `completed` on a message an app streamed that has finished.
+    streaming_state: Option(String),
+    /// The agent session of the thread this message starts.
+    agent_session: Option(MessageAgentSession),
     /// Number of replies in the thread (parent messages only).
     reply_count: Option(Int),
     /// Number of distinct users who replied.
@@ -214,6 +334,14 @@ pub fn message_decoder() -> decode.Decoder(Message) {
     decode.recursive(message_metadata_decoder),
   )
   use v_app_context <- codec.optional_field("app_context", value.decoder())
+  use v_streaming_state <- codec.optional_field(
+    "streaming_state",
+    decode.string,
+  )
+  use v_agent_session <- codec.optional_field(
+    "agent_session",
+    decode.recursive(message_agent_session_decoder),
+  )
   use v_reply_count <- codec.optional_field("reply_count", codec.int_decoder())
   use v_reply_users_count <- codec.optional_field(
     "reply_users_count",
@@ -320,6 +448,8 @@ pub fn message_decoder() -> decode.Decoder(Message) {
     user_profile: v_user_profile,
     metadata: v_metadata,
     app_context: v_app_context,
+    streaming_state: v_streaming_state,
+    agent_session: v_agent_session,
     reply_count: v_reply_count,
     reply_users_count: v_reply_users_count,
     reply_users: v_reply_users,
@@ -404,6 +534,12 @@ pub fn message_to_json(it: Message) -> json.Json {
     ),
     codec.optional("metadata", it.metadata, message_metadata_to_json),
     codec.optional("app_context", it.app_context, value.to_json),
+    codec.optional("streaming_state", it.streaming_state, json.string),
+    codec.optional(
+      "agent_session",
+      it.agent_session,
+      message_agent_session_to_json,
+    ),
     codec.optional("reply_count", it.reply_count, json.int),
     codec.optional("reply_users_count", it.reply_users_count, json.int),
     codec.optional("reply_users", it.reply_users, codec.list(json.string)),

@@ -1,6 +1,6 @@
 # Slack API docs errata
 
-This doc has all of the issues I noticed with the slack docs when testing slackline. These results were tested against a Pro workspace. The docs were last checked on 2026-11-21.
+This doc has all of the issues I noticed with the slack docs when testing slackline. These results were tested against a Pro workspace. The docs were last checked on 2026-12-09.
 
 ## Extra returned keys
 
@@ -17,6 +17,9 @@ This doc has all of the issues I noticed with the slack docs when testing slackl
 - Streamed task updates: Slack adds a `task_update` chunk's `sources` to the ones the task already has, as it does for `details` and `output`. Sending the whole list again shows each source twice. The docs don't say.
 - `apps.user.connection.requestAuth`: the schema lists no response fields, but it returns `warning`, a comma-joined list, and the same codes in `response_metadata.warnings`. Besides the documented `auth_modal_not_found` there is `connection_status_unchanged`. The docs say to leave `type`, `block_id` and `fallback` out of `primary_provider`; Slack takes them.
 - Auth provider clicks: the docs don't give the block action's shape. It is a `button` with the block id `auth_provider_<value>`, the provider's `value`, and the text `Connect` or `Disconnect`.
+- Messages carry two keys the docs don't list: `streaming_state` (`completed` on a finished streamed reply) and, on the first message of a thread with an agent session, `agent_session` with the session's status, its agents and who started it.
+- Files carry `is_modified_by_ai`.
+- `todos.create`, `todos.list` and `todos.update` have no response examples.
 - File `mode` has three values the docs don't list: `quip` (canvases), `email` and `tombstone`.
 - Message `subtype` has five values the docs don't list: `slackbot_response`, `tabbed_canvas_updated`, `tombstone`, `bot_add` and `bot_remove`.
 - `team.profile.get` returns profile fields of type `file`, which isn't a documented type.

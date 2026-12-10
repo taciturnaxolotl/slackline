@@ -352,8 +352,8 @@ pub fn skills_list_response_decoder() -> decode.Decoder(SkillsListResponse) {
 ///
 /// Rate limit tier: `t2`.
 ///
-/// Documented errors: `feature_not_enabled`, `invalid_category`,
-/// `invalid_cursor`, `restricted_action`.
+/// Documented errors: `custom_category_not_found`, `feature_not_enabled`,
+/// `invalid_category`, `invalid_cursor`, `restricted_action`.
 pub fn skills_list() -> slackline.Call(SkillsList, SkillsListResponse) {
   slackline.call(
     "admin.slackbot.skills.list",
@@ -375,8 +375,7 @@ pub type SkillsPublish
 ///
 /// Rate limit tier: `t2`.
 ///
-/// Documented errors: `failed_for_some_skills`, `feature_not_enabled`,
-/// `restricted_action`.
+/// Documented errors: `failed_for_some_skills`, `restricted_action`.
 pub fn skills_publish(
   skill_ids skill_ids: List(String),
 ) -> slackline.Call(SkillsPublish, Nil) {
@@ -435,11 +434,11 @@ pub fn skills_set_auto_enabled_response_decoder() -> decode.Decoder(
 ///
 /// Rate limit tier: `t2`.
 ///
-/// Documented errors: `audience_too_large`, `feature_not_enabled`,
-/// `invalid_permission_type`, `method_not_supported_for_skill_type`,
-/// `named_entities_cannot_be_empty`, `restricted_action`, `skill_not_found`,
-/// `skill_not_visible_to_audience`, `too_many_named_entities`,
-/// `usergroup_ids_not_allowed`, `usergroup_not_found`.
+/// Documented errors: `audience_too_large`, `invalid_permission_type`,
+/// `method_not_supported_for_skill_type`, `named_entities_cannot_be_empty`,
+/// `restricted_action`, `skill_not_found`, `skill_not_visible_to_audience`,
+/// `too_many_named_entities`, `usergroup_ids_not_allowed`,
+/// `usergroup_not_found`.
 pub fn skills_set_auto_enabled(
   skill_id skill_id: String,
   permission_type permission_type: SkillPermissionType,
@@ -468,8 +467,7 @@ pub type SkillsUnpublish
 ///
 /// Rate limit tier: `t2`.
 ///
-/// Documented errors: `failed_for_some_skills`, `feature_not_enabled`,
-/// `restricted_action`.
+/// Documented errors: `failed_for_some_skills`, `restricted_action`.
 pub fn skills_unpublish(
   skill_ids skill_ids: List(String),
 ) -> slackline.Call(SkillsUnpublish, Nil) {

@@ -716,9 +716,10 @@ pub type ConvertToPrivate
 /// Rate limit tier: `t2`.
 ///
 /// Documented errors: `channel_not_found`, `channel_type_not_supported`,
-/// `could_not_convert_channel`, `default_org_wide_channel`,
-/// `external_channel_migrating`, `feature_not_enabled`,
-/// `method_not_supported_for_channel_type`, `name_taken`, `restricted_action`.
+/// `conversion_already_started`, `could_not_convert_channel`,
+/// `default_org_wide_channel`, `external_channel_migrating`,
+/// `feature_not_enabled`, `method_not_supported_for_channel_type`,
+/// `name_taken`, `restricted_action`, `target_team_not_on_org`.
 pub fn convert_to_private(
   channel_id channel_id: String,
 ) -> slackline.Call(ConvertToPrivate, Nil) {
@@ -1624,9 +1625,9 @@ pub type SetTeams
 ///
 /// Documented errors: `cannot_add_legacy_disconnected_channel_to_workspaces`,
 /// `cannot_move_local_channel`, `channel_cannot_be_unshared`,
-/// `channel_not_found`, `channel_type_not_supported`,
-/// `could_not_set_teams_for_channel`, `default_org_wide_channel`,
-/// `externally_shared_or_disconnected_channel`,
+/// `channel_conversion_in_progress`, `channel_not_found`,
+/// `channel_type_not_supported`, `could_not_set_teams_for_channel`,
+/// `default_org_wide_channel`, `externally_shared_or_disconnected_channel`,
 /// `insufficient_permissions_to_share_channel`, `invalid_channel_id`,
 /// `invalid_target_team`, `managed_channel_not_supported`, `name_taken`,
 /// `not_allowed_for_grid_workspace`, `not_enabled`, `restricted_action`,

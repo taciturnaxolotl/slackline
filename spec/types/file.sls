@@ -100,6 +100,8 @@ record File {
   /// Reactions added to the file. `users` can be incomplete. `count` is exact.
   reactions: List(Reaction)?
   has_rich_preview: Bool?
+  # Undocumented. Seen live.
+  is_modified_by_ai: Bool?
   /// Alternative text for image files.
   alt_txt: String?
   /// Whether the file was AI-generated.

@@ -39,6 +39,23 @@ record CodeChannelProperties {
   context_bar_items: List(ContextBarItem)?
   /// Records which message in the channel represents the current summary.
   summary_message: SummaryMessage?
+  /// The PR status of the channel as a whole. Your app sets it; Slack never
+  /// changes it.
+  pr_status: PrStatus?
+}
+
+/// The PR status of a code channel, a rollup of all its pull requests.
+enum PrStatus {
+  /// A pull request is ready for review.
+  open as PrOpen
+  /// The open pull requests are drafts.
+  draft as PrDraft
+  merged as PrMerged
+  closed as PrClosed
+  /// An open pull request needs the user.
+  blocked as PrBlocked
+  /// Clears the status.
+  "" as PrCleared
 }
 
 /// The external resource an agent session is centered on.
@@ -63,12 +80,20 @@ record ViewCsp {
 record AgentSessionView {
   /// Encoded channel tab ID.
   view_id: String
-  /// View type: `html`, `diff`, `block_kit` or `canvas`.
+  /// View type: `html`, `diff`, `block_kit`, `canvas`, `list` or
+  /// `pull_request`.
   type: String?
-  /// Agent-assigned stable key. Absent for diff views.
+  /// Agent-assigned stable key. Absent for the Code tab diff, canvases and
+  /// lists.
   view_key: String?
-  /// Encoded ID of the backing file.
+  /// Encoded ID of the backing file, canvas or list. Absent for pull
+  /// requests.
   file_id: String?
+  /// The pull request's URL, for `pull_request` views.
+  pr_url: String?
+  /// The agent bot that created the view, and the only one that can update
+  /// it.
+  owner_bot_user_id: String?
   /// Display label for the view tab.
   name: String?
   /// Display label for the view tab (the name used in the response example).
@@ -143,7 +168,9 @@ method agents.conversations.getCanvas {
 
 method agents.conversations.listViews {
   response {
-    /// All views in the channel (up to 5).
+    /// Every view attached to the channel, of every type, in creation order.
+    session_views: List(AgentSessionView)?
+    /// Legacy: the channel's `html` views only. Use `session_views`.
     views: List(AgentSessionView)?
   }
 }
@@ -198,6 +225,7 @@ method agents.conversations.setView {
     /// Content-Security-Policy domain declarations for the view.
     csp: ViewCsp?
     access_level: ViewAccessLevel
+    type: SessionViewType
   }
   response {
     channel_id: String
@@ -207,10 +235,18 @@ method agents.conversations.setView {
     file_id: String?
     /// Encoded ID of the canvas, for `canvas` views.
     canvas_id: String?
+    /// Encoded ID of the Slack List, for `list` views.
+    list_id: String?
+    /// The pull request's URL in canonical form, for `pull_request` views.
+    pr_url: String?
     /// Server-assigned content version, bumped on each update.
     content_version: Int?
-    /// View type: `html`, `diff`, `block_kit` or `canvas`.
+    /// View type: `html`, `diff`, `block_kit`, `canvas`, `list` or
+    /// `pull_request`.
     type: String?
+    /// `github_not_connected` when a pull request view was saved but can't
+    /// load yet, since the Slack Code GitHub App isn't on its repository.
+    warning: String?
   }
 }
 
@@ -248,6 +284,22 @@ enum AgentStatus {
   processing
   suspended
   closed
+}
+
+/// The kind of view `agents.conversations.setView` creates or updates.
+enum SessionViewType {
+  /// An HTML document, from `content` or `file_id`.
+  html as HtmlView
+  /// A diff, from `content`. Without a `view_key` it fills the Code tab.
+  diff as DiffView
+  /// Block Kit, from `blocks`.
+  block_kit as BlockKitView
+  /// A canvas, from `canvas_id`.
+  canvas as CanvasView
+  /// A Slack List, from `list_id`.
+  list as ListView
+  /// A pull request on github.com, from `pr_url` and `view_key`.
+  pull_request as PullRequestView
 }
 
 /// The access the channel gets to a view.

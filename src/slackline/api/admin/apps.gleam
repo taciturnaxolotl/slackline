@@ -684,15 +684,14 @@ pub type Approve
 /// Rate limit tier: `t2`.
 ///
 /// Documented errors: `app_management_app_not_installed_on_org`,
-/// `app_not_eligible_for_auto_install`, `app_restricted_org_wide`,
-/// `auto_install_rule_creation_failed`,
-/// `custom_integration_not_allowed_at_enterprise`, `feature_not_enabled`,
-/// `invalid_app_id`, `invalid_approved_acl`, `invalid_request_id`,
-/// `invalid_scopes`, `not_allowed_to_create_automation_rule`, `not_an_admin`,
+/// `app_restricted_org_wide`, `custom_integration_not_allowed_at_enterprise`,
+/// `feature_not_enabled`, `invalid_app_id`, `invalid_approved_acl`,
+/// `invalid_request_id`, `invalid_scopes`, `not_an_admin`,
 /// `org_resolution_required`, `request_already_resolved`,
 /// `request_id_or_app_id_is_required`,
 /// `request_id_required_for_custom_integrations`, `team_not_found`,
-/// `too_many_ids_provided`, `too_many_teams_provided`.
+/// `too_many_ids_provided`, `too_many_teams_provided`,
+/// `auto_install_rule_not_created`.
 pub fn approve() -> slackline.Call(Approve, Nil) {
   slackline.call("admin.apps.approve", [], decode.success(Nil))
 }

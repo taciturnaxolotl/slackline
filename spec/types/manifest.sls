@@ -31,10 +31,8 @@ record Manifest {
   types: Dict(CustomType)?
   /// Message metadata events the app can send, keyed by `event_type`. Max 50.
   events: Dict(MetadataEventSchema)?
-  /// OAuth providers used by the app. The reference lists the fields of one
-  /// provider (see `ExternalAuthProvider`) without saying how providers are
-  /// keyed, so the whole group is kept as json.
-  external_auth_providers: Value?
+  /// OAuth providers used by the app.
+  external_auth_providers: ExternalAuthProviders?
   /// Compliance certifications for GovSlack.
   compliance: Compliance?
   /// MCP servers used by the app, keyed by server key. Max 20.
@@ -212,6 +210,8 @@ record AppHome {
   messages_tab_enabled: Bool?
   /// Whether users can only read (not send) messages in the Messages tab.
   messages_tab_read_only_enabled: Bool?
+  /// Whether an agent's Tasks tab is shown. It is on unless set to `false`.
+  agent_tasks_enabled: Bool?
 }
 
 /// `features.agent_view`.
@@ -515,30 +515,28 @@ record CustomType {
 
 # ---------------------------------------------------------------- metadata events
 
-/// A message metadata event declaration: either an `object` schema or a `reference`.
+/// A message metadata event declaration.
 record MetadataEventSchema {
-  object: EventObjectSchema?
-  reference: EventReferenceSchema?
-}
-
-/// `events.<event_type>.object`.
-record EventObjectSchema {
-  /// The reference says "Object containing three properties: string type,
-  /// object enum, and string title", so this is kept as json.
-  "type" as object_type: Value
+  /// `object`, to declare the event's fields with the properties here, or a
+  /// reference to a custom type such as `#/types/incident`.
+  type: String
   title: String?
   description: String?
   default: Value?
+  /// Up to 10.
   examples: List(Value)?
-  required: List(String)?
-  "additionalProperties" as additional_properties: Bool?
   nullable: Bool?
-  /// Property schemas, max 50.
-  properties: Dict(Value)?
   is_required: Bool?
   is_hidden: Bool?
   hint: String?
+  /// For `object`: the names of the required properties.
+  required: List(String)?
+  "additionalProperties" as additional_properties: Bool?
+  /// For `object`: property schemas, max 50.
+  properties: Dict(Value)?
+  /// For `object`.
   choices: List(EventChoice)?
+  /// For `object`.
   render_condition: RenderCondition?
 }
 
@@ -560,21 +558,14 @@ record RenderCondition {
   conditions: List(Value)
 }
 
-/// `events.<event_type>.reference`.
-record EventReferenceSchema {
-  /// A user-defined type reference, `^(?!slack)(\w*#)/(\w+)/(\w+)$`.
-  "type" as reference_type: String
-  title: String?
-  description: String?
-  default: Value?
-  examples: List(Value)?
-  nullable: Bool?
-  is_required: Bool?
-  is_hidden: Bool?
-  hint: String?
-}
-
 # ---------------------------------------------------------------- external auth, compliance, mcp
+
+/// `external_auth_providers`.
+record ExternalAuthProviders {
+  /// OAuth 2.0 providers, by a provider key of your choosing. Other parts of
+  /// the manifest name a provider by its key.
+  oauth2: Dict(ExternalAuthProvider)?
+}
 
 /// One external OAuth provider.
 record ExternalAuthProvider {
@@ -609,6 +600,15 @@ record ExternalAuthOptions {
   /// Whether this provider uses PKCE.
   use_pkce: Bool?
   token_url_config: TokenUrlConfig?
+  /// Named groups of scopes.
+  scope_groups: Dict(ScopeGroup)?
+  /// Whether the redirect URI is built from the app ID and the provider.
+  use_app_aware_redirect_callback: Bool?
+}
+
+/// A named group of scopes in `scope_groups`.
+record ScopeGroup {
+  scope: List(String)
 }
 
 /// How to identify the account behind an external token.
@@ -646,6 +646,8 @@ record McpServer {
   headers: Dict(String)?
   /// An emoji such as `:robot_face:`.
   icon_emoji: String?
+  /// What the server lets Slackbot do. Max 80 characters.
+  description: String?
 }
 
 /// How the app authenticates to an MCP server.

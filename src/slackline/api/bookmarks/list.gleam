@@ -14,6 +14,7 @@
 
 import slackline
 import slackline/api/bookmarks
+import slackline/internal/codec
 
 /// Channel to list bookmarks in. Required for public channels.
 pub fn channel_id(
@@ -21,4 +22,16 @@ pub fn channel_id(
   channel_id: String,
 ) -> slackline.Call(bookmarks.ListMethod, r) {
   slackline.with_param(call, "channel_id", channel_id)
+}
+
+/// Set to `true` to include folders in the results.
+pub fn include_folders(
+  call: slackline.Call(bookmarks.ListMethod, r),
+  include_folders: Bool,
+) -> slackline.Call(bookmarks.ListMethod, r) {
+  slackline.with_param(
+    call,
+    "include_folders",
+    codec.form_bool(include_folders),
+  )
 }

@@ -90,3 +90,37 @@ pub fn user_connections_test() {
   )) = features.user_connections
   assert json.to_string(manifest.features_to_json(features)) == text
 }
+
+pub fn newer_manifest_keys_test() {
+  // A metadata event is one flat schema, auth providers sit under `oauth2`
+  // by key, and an agent can turn its Tasks tab off.
+  let text =
+    "{\"display_information\":{\"name\":\"Borant\"},\"features\":{\"app_home\":{\"agent_tasks_enabled\":false}},\"events\":{\"incident_created\":{\"type\":\"object\",\"title\":\"Incident\",\"required\":[\"id\"],\"properties\":{\"id\":{\"type\":\"string\"}}}},\"external_auth_providers\":{\"oauth2\":{\"borant\":{\"provider_type\":\"CUSTOM\",\"options\":{\"client_id\":\"abc\",\"scope\":[\"read\"],\"scope_groups\":{\"admin\":{\"scope\":[\"write\"]}},\"use_app_aware_redirect_callback\":true}}}},\"mcp_servers\":{\"metrics\":{\"url\":\"https://example.com/mcp\",\"description\":\"Query dashboards and metrics\"}}}"
+  let assert Ok(m) = json.parse(text, manifest.manifest_decoder())
+  let assert Some(manifest.Features(
+    app_home: Some(manifest.AppHome(agent_tasks_enabled: Some(False), ..)),
+    ..,
+  )) = m.features
+  let assert Some(events) = m.events
+  let assert Ok(manifest.MetadataEventSchema(
+    type_: "object",
+    required: Some(["id"]),
+    ..,
+  )) = dict.get(events, "incident_created")
+  let assert Some(manifest.ExternalAuthProviders(oauth2: Some(providers))) =
+    m.external_auth_providers
+  let assert Ok(manifest.ExternalAuthProvider(
+    options: manifest.ExternalAuthOptions(
+      scope_groups: Some(_),
+      use_app_aware_redirect_callback: Some(True),
+      ..,
+    ),
+    ..,
+  )) = dict.get(providers, "borant")
+  let assert Some(servers) = m.mcp_servers
+  let assert Ok(manifest.McpServer(
+    description: Some("Query dashboards and metrics"),
+    ..,
+  )) = dict.get(servers, "metrics")
+  assert json.to_string(manifest.manifest_to_json(m)) == text
+}

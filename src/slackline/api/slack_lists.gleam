@@ -1767,7 +1767,7 @@ pub type ItemsDelete
 /// Rate limit tier: `t2`.
 ///
 /// Documented errors: `list_not_found`, `permission_denied`,
-/// `record_not_found`, `team_not_found`, `user_not_found`.
+/// `record_not_found`, `restricted_action`, `team_not_found`, `user_not_found`.
 pub fn items_delete(
   list_id list_id: String,
   id id: String,
@@ -1797,8 +1797,8 @@ pub type ItemsDeleteMultiple
 ///
 /// Rate limit tier: `t2`.
 ///
-/// Documented errors: `list_not_found`, `permission_denied`, `team_not_found`,
-/// `user_not_found`.
+/// Documented errors: `list_not_found`, `permission_denied`,
+/// `restricted_action`, `team_not_found`, `user_not_found`.
 pub fn items_delete_multiple(
   list_id list_id: String,
   ids ids: List(String),
@@ -1929,7 +1929,8 @@ pub fn items_list_response_decoder() -> decode.Decoder(ItemsListResponse) {
 /// Rate limit tier: `t2`.
 ///
 /// Documented errors: `archive_not_supported`, `invalid_cursor`,
-/// `list_not_found`, `team_not_found`, `user_not_found`.
+/// `list_not_found`, `team_not_found`, `user_not_found`,
+/// `view_archived_not_supported`, `view_id_not_enabled`, `view_not_found`.
 pub fn items_list(
   list_id list_id: String,
 ) -> slackline.Call(ItemsList, ItemsListResponse) {
@@ -1962,8 +1963,9 @@ pub type ItemsUpdate
 /// `invalid_input_type`, `invalid_link`, `invalid_message`,
 /// `invalid_option_id`, `invalid_phone_number`, `invalid_row_id`,
 /// `invalid_text_block`, `invalid_vote_value`, `list_not_found`,
-/// `over_cell_fields_limit`, `permission_denied`, `row_id_not_provided`,
-/// `row_not_found`, `team_not_found`, `uneditable_column`, `user_not_found`.
+/// `over_cell_fields_limit`, `permission_denied`, `restricted_action`,
+/// `row_id_not_provided`, `row_not_found`, `team_not_found`,
+/// `uneditable_column`, `user_not_found`.
 pub fn items_update(
   list_id list_id: String,
   cells cells: List(ListCellInput),
@@ -1997,8 +1999,8 @@ pub type Update
 ///
 /// Documented errors: `file_channel_rename_error`, `list_editor_upsert_error`,
 /// `list_edits_update_error`, `list_not_found`, `missing_arguments`,
-/// `over_title_length_maximum`, `permission_denied`, `team_not_found`,
-/// `unexpected_description_blocks_arg`, `user_not_found`.
+/// `over_title_length_maximum`, `permission_denied`, `restricted_action`,
+/// `team_not_found`, `unexpected_description_blocks_arg`, `user_not_found`.
 pub fn update(id id: String) -> slackline.Call(Update, Nil) {
   slackline.call(
     "slackLists.update",

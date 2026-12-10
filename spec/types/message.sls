@@ -8,6 +8,30 @@
 //// See <https://docs.slack.dev/reference/events/message>.
 module slackline/message
 
+/// One agent's part in an agent session.
+record AgentSessionAgent {
+  agent_bot_user_id: String?
+  /// Whether the user can stop the agent now.
+  is_stoppable: Bool?
+  /// `active`, `processing`, `suspended` or `closed`.
+  status: String?
+  /// When `processing` times out, in Unix seconds.
+  date_status_processing_expire: Int?
+}
+
+# Undocumented. Seen live on the first message of a thread with a session.
+/// The agent session of a thread, as its first message carries it.
+record MessageAgentSession {
+  /// The session's status, across its agents.
+  status: String?
+  agent_bot_user_ids: List(String)?
+  agent_statuses: List(AgentSessionAgent)?
+  /// The user who started the session.
+  encoded_initiator_user_id: String?
+  /// When `processing` times out, in Unix seconds.
+  date_status_processing_expire: Int?
+}
+
 /// A message in a conversation.
 record Message {
   /// Usually `message`. Scheduled messages use `delayed_message`.
@@ -75,6 +99,11 @@ record Message {
   metadata: MessageMetadata?
   /// Context about what the user was viewing (`app_context_changed`).
   app_context: Value?
+  # Undocumented. Seen live on streamed replies and on thread roots.
+  /// `completed` on a message an app streamed that has finished.
+  streaming_state: String?
+  /// The agent session of the thread this message starts.
+  agent_session: MessageAgentSession?
 
   # Threads
   /// Number of replies in the thread (parent messages only).

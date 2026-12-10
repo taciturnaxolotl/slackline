@@ -13,8 +13,9 @@
 import slackline
 import slackline/api/agents
 
-/// Agent-assigned key of the view to remove. Provide exactly one of view\_key
-/// or view\_id.
+/// Agent-assigned key of the view to remove. For a `canvas` or `list` view,
+/// pass the canvas or list ID. The Code tab diff has no `view_key`, so this
+/// never removes it. Provide exactly one of view\_key or view\_id.
 pub fn view_key(
   call: slackline.Call(agents.ConversationsRemoveView, r),
   view_key: String,
@@ -22,8 +23,10 @@ pub fn view_key(
   slackline.with_param(call, "view_key", view_key)
 }
 
-/// Encoded channel tab ID of the view to remove. Provide exactly one of
-/// view\_key or view\_id.
+/// Encoded channel tab ID of the view to remove, as returned by
+/// `agents.conversations.setView` or `agents.conversations.listViews`. The Code
+/// tab diff's ID is always `code`; a keyed diff's ID is its tab's ID. Provide
+/// exactly one of view\_key or view\_id.
 pub fn view_id(
   call: slackline.Call(agents.ConversationsRemoveView, r),
   view_id: String,

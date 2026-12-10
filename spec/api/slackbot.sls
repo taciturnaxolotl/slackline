@@ -1,14 +1,17 @@
-//// Slackbot skills: create, update, share and toggle skills for Slackbot.
+//// Slackbot: its skills and skill sets, and the feedback and traces an
+//// org's admins can read.
 module slackline/api/slackbot
 
 /// An app (MCP server) a skill needs.
 record SkillMcpServer {
-  /// Kind of server, such as `app`.
+  /// Kind of server: `app`, `salesforce` or a built-in service type.
   service_type: String?
-  /// ID of the app providing the server.
+  /// ID of the app providing the server. Present for app servers.
   app_id: String?
-  /// ID of the MCP server.
+  /// ID of the MCP server. Present for app servers.
   server_id: String?
+  /// Present for Salesforce servers.
+  permission_namespace: String?
   /// Name of the app.
   display_name: String?
   /// Whether the server is available to the caller.
@@ -64,6 +67,9 @@ method slackbot.skills.create {
   response {
     /// The created skill.
     skill: Skill
+    /// The agent app the token belongs to, when the skill was also turned
+    /// on for that agent.
+    enabled_for_app_id: String?
   }
 }
 
@@ -94,6 +100,8 @@ method slackbot.skills.list {
     /// Skills, without instructions.
     skills: List(Skill)?
     response_metadata: ResponseMetadata?
+    /// The `app_id` passed, when `skills` holds only that agent's skills.
+    app_id: String?
   }
 }
 
@@ -115,4 +123,145 @@ enum SkillFilter {
   library
   owned
   catalog
+}
+
+/// A set of Slackbot skills.
+record SkillSet {
+  /// The file ID of the folder that holds the set.
+  id: String
+  /// Human-readable label. Not unique.
+  display_name: String?
+  /// What the skill set is for.
+  description: String?
+  /// The caller's effective access: `read`, `write` or `owner`.
+  access: String?
+  /// Whether the set is in the caller's library.
+  is_in_library: Bool?
+  /// How many skills the set holds, including ones the caller can't see.
+  skill_count: Int?
+  /// User who created the set.
+  creator_id: String?
+  date_created: Int?
+  date_updated: Int?
+  /// Link to the skill set.
+  permalink: String?
+}
+
+/// A skill in a skill set.
+record SkillSetItem {
+  skill_id: String
+  /// The skill, without instructions. Absent when the caller can't see it
+  /// or it was deleted.
+  skill: Skill?
+}
+
+/// A response holding one skill set.
+record SkillSetResponse {
+  skill_set: SkillSet
+}
+
+method slackbot.skillSets.create {
+  response SkillSetResponse
+}
+
+method slackbot.skillSets.delete {
+  response Nil
+}
+
+method slackbot.skillSets.info {
+  response {
+    skill_set: SkillSet
+    /// The skills in the set, in display order.
+    items: List(SkillSetItem)?
+  }
+}
+
+method slackbot.skillSets.items.add {
+  response Nil
+}
+
+method slackbot.skillSets.items.remove {
+  response Nil
+}
+
+method slackbot.skillSets.library.add {
+  response Nil
+}
+
+method slackbot.skillSets.library.remove {
+  response Nil
+}
+
+method slackbot.skillSets.list {
+  args {
+    filter: SkillSetFilter
+  }
+  response {
+    /// Skill sets, without their skills.
+    skill_sets: List(SkillSet)?
+    response_metadata: ResponseMetadata?
+  }
+}
+
+method slackbot.skillSets.update {
+  response SkillSetResponse
+}
+
+/// Which skill sets to list.
+enum SkillSetFilter {
+  /// In the caller's library.
+  library as LibrarySets
+  /// Created by the caller.
+  owned as OwnedSets
+  /// The caller can edit.
+  editable as EditableSets
+  /// The caller can view.
+  accessible as AccessibleSets
+}
+
+/// One turn of the conversation a piece of feedback is about.
+record FeedbackMessage {
+  /// `user` or `assistant`.
+  role: String?
+  text: String?
+}
+
+/// Feedback a person gave Slackbot.
+record Feedback {
+  /// `positive`, `negative`, or `no_rating` on older feedback.
+  rating: String?
+  /// When the feedback was given, in Unix seconds.
+  date_created: Int?
+  /// Workspace the person gave feedback from.
+  team_id: String?
+  user_id: String?
+  /// What the person wrote, if anything.
+  user_comments: String?
+  /// ID of the request that produced the rated turn.
+  unique_id: String?
+  /// The Slackbot conversation, as `conversation_id` on its traces.
+  conversation_id: String?
+  /// Whether `messages` has the conversation: `shared`, `not_shared` (the
+  /// person did not agree to share it) or `unavailable`.
+  messages_status: String?
+  /// The conversation up to the rated turn, oldest first.
+  messages: List(FeedbackMessage)?
+  /// The reasons the person picked, such as `inaccurate_information`.
+  feedback_selections: List(String)?
+}
+
+method slackbot.feedback.list {
+  response {
+    /// Feedback, newest first.
+    feedback: List(Feedback)?
+    response_metadata: ResponseMetadata?
+  }
+}
+
+method slackbot.traces.list {
+  response {
+    /// The traces as OTLP JSON, oldest first.
+    traces_data: Value?
+    response_metadata: ResponseMetadata?
+  }
 }

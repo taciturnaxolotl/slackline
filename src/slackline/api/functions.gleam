@@ -272,7 +272,7 @@ pub type DistributionsPermissionsAdd
 ///
 /// Documented errors: `app_edit_disabled`, `app_not_found`,
 /// `function_not_found`, `invalid_permission_type`, `unknown_method`,
-/// `user_not_found`.
+/// `user_is_restricted`, `user_not_found`.
 pub fn distributions_permissions_add() -> slackline.Call(
   DistributionsPermissionsAdd,
   FunctionDistributionPermissions,
@@ -334,7 +334,8 @@ pub type DistributionsPermissionsRemove
 /// Rate limit tier: `t3`.
 ///
 /// Documented errors: `app_not_found`, `function_not_found`,
-/// `invalid_permission_type`, `unknown_method`, `user_not_found`.
+/// `invalid_permission_type`, `unknown_method`, `user_is_restricted`,
+/// `user_not_found`.
 pub fn distributions_permissions_remove() -> slackline.Call(
   DistributionsPermissionsRemove,
   FunctionDistributionPermissions,
@@ -366,7 +367,8 @@ pub type DistributionsPermissionsSet
 ///
 /// Documented errors: `app_edit_disabled`, `app_not_found`,
 /// `function_not_found`, `invalid_named_entities`, `invalid_permission_type`,
-/// `permission_type_required`, `unknown_method`, `user_not_found`.
+/// `permission_type_required`, `unknown_method`, `user_is_restricted`,
+/// `user_not_found`.
 pub fn distributions_permissions_set() -> slackline.Call(
   DistributionsPermissionsSet,
   FunctionDistributionPermissions,

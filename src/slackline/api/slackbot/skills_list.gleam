@@ -25,7 +25,8 @@ pub fn filter(
   slackline.with_param(call, "filter", slackbot.skill_filter_to_string(filter))
 }
 
-/// Only return skills in this category.
+/// Only return skills in this built-in category. Cannot be combined with
+/// `custom_category_id`.
 pub fn category(
   call: slackline.Call(slackbot.SkillsList, r),
   category: String,
@@ -50,4 +51,25 @@ pub fn limit(
   limit: Int,
 ) -> slackline.Call(slackbot.SkillsList, r) {
   slackline.with_param(call, "limit", codec.form_int(limit))
+}
+
+/// Only return skills in this custom category from the caller's organization.
+/// Requires custom categories to be enabled for the caller. Cannot be combined
+/// with `category`.
+pub fn custom_category_id(
+  call: slackline.Call(slackbot.SkillsList, r),
+  custom_category_id: String,
+) -> slackline.Call(slackbot.SkillsList, r) {
+  slackline.with_param(call, "custom_category_id", custom_category_id)
+}
+
+/// Encoded ID of an agent app. Returns only the skills the caller turned on for
+/// that agent, instead of the caller's own library. `filter` must be `library`
+/// (the default). A token issued to an app can only pass that app's own ID.
+/// Seamless user tokens can't pass `app_id`.
+pub fn app_id(
+  call: slackline.Call(slackbot.SkillsList, r),
+  app_id: String,
+) -> slackline.Call(slackbot.SkillsList, r) {
+  slackline.with_param(call, "app_id", app_id)
 }

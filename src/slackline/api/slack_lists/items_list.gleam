@@ -49,3 +49,17 @@ pub fn include_list(
 ) -> slackline.Call(slack_lists.ItemsList, r) {
   slackline.with_param(call, "include_list", codec.form_bool(include_list))
 }
+
+/// ID of a view on the list, from `list_metadata.views`. Returns only the items
+/// that view shows, in its order: its filters, sorts and completed-items
+/// setting apply, and subtasks are left out, as they are from a view's count.
+/// Page with `cursor` as usual; a cursor from one view does not work for
+/// another or without `view_id`. Can't be combined with `archived`. Pages are
+/// positions in the view when each is read, so items that change between pages
+/// can be skipped or repeated.
+pub fn view_id(
+  call: slackline.Call(slack_lists.ItemsList, r),
+  view_id: String,
+) -> slackline.Call(slack_lists.ItemsList, r) {
+  slackline.with_param(call, "view_id", view_id)
+}

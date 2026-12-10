@@ -3,6 +3,7 @@
 
 import gleam/dynamic/decode
 import gleam/json
+import gleam/option.{Some}
 import slackline/bot
 import slackline/conversation
 import slackline/file
@@ -477,4 +478,31 @@ pub fn usergroup_count_test() {
     usergroup.usergroup_count_to_int(usergroup.UsergroupCountString("4"))
   let assert Ok(2) =
     usergroup.usergroup_count_to_int(usergroup.UsergroupCountInt(2))
+}
+
+/// Two messages from `conversations.replies`, captured live with their ids
+/// replaced: the first of a thread with an agent session, and a streamed
+/// reply. Slack documents neither field.
+pub fn agent_session_and_streaming_state_test() {
+  let assert Ok(message.Message(
+    agent_session: Some(message.MessageAgentSession(
+      status: Some("processing"),
+      agent_bot_user_ids: Some(["U0BOTUSER01"]),
+      agent_statuses: Some([
+        message.AgentSessionAgent(is_stoppable: Some(False), ..),
+      ]),
+      encoded_initiator_user_id: Some("U0PERSON001"),
+      ..,
+    )),
+    ..,
+  )) =
+    json.parse(
+      "{\"type\":\"message\",\"user\":\"U0BOTUSER01\",\"text\":\"slackline/stream below\",\"ts\":\"1796851719.970889\",\"thread_ts\":\"1796851719.970889\",\"reply_count\":7,\"agent_session\":{\"status\":\"processing\",\"agent_bot_user_ids\":[\"U0BOTUSER01\"],\"encoded_initiator_user_id\":\"U0PERSON001\",\"date_status_processing_expire\":1796855326,\"agent_statuses\":[{\"agent_bot_user_id\":\"U0BOTUSER01\",\"status\":\"processing\",\"date_status_processing_expire\":1796855326,\"is_stoppable\":false}]},\"bot_id\":\"B0BOTID0001\",\"app_id\":\"A0APPID0001\",\"team\":\"T0123456789\"}",
+      message.message_decoder(),
+    )
+  let assert Ok(message.Message(streaming_state: Some("completed"), ..)) =
+    json.parse(
+      "{\"type\":\"message\",\"user\":\"U0BOTUSER01\",\"text\":\"Reading the docs. Trying the stream helper Then writing this sentence, which runs pas\",\"ts\":\"1796851720.790829\",\"thread_ts\":\"1796851719.970889\",\"streaming_state\":\"completed\",\"bot_id\":\"B0BOTID0001\",\"app_id\":\"A0APPID0001\",\"team\":\"T0123456789\",\"parent_user_id\":\"U0BOTUSER01\"}",
+      message.message_decoder(),
+    )
 }

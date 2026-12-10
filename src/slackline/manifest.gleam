@@ -41,10 +41,8 @@ pub type Manifest {
     types: Option(dict.Dict(String, CustomType)),
     /// Message metadata events the app can send, keyed by `event_type`. Max 50.
     events: Option(dict.Dict(String, MetadataEventSchema)),
-    /// OAuth providers used by the app. The reference lists the fields of one
-    /// provider (see `ExternalAuthProvider`) without saying how providers are
-    /// keyed, so the whole group is kept as json.
-    external_auth_providers: Option(value.Value),
+    /// OAuth providers used by the app.
+    external_auth_providers: Option(ExternalAuthProviders),
     /// Compliance certifications for GovSlack.
     compliance: Option(Compliance),
     /// MCP servers used by the app, keyed by server key. Max 20.
@@ -104,7 +102,7 @@ pub fn manifest_decoder() -> decode.Decoder(Manifest) {
   )
   use v_external_auth_providers <- codec.optional_field(
     "external_auth_providers",
-    value.decoder(),
+    decode.recursive(external_auth_providers_decoder),
   )
   use v_compliance <- codec.optional_field(
     "compliance",
@@ -170,7 +168,7 @@ pub fn manifest_to_json(it: Manifest) -> json.Json {
     codec.optional(
       "external_auth_providers",
       it.external_auth_providers,
-      value.to_json,
+      external_auth_providers_to_json,
     ),
     codec.optional("compliance", it.compliance, compliance_to_json),
     codec.optional(
@@ -858,6 +856,8 @@ pub type AppHome {
     messages_tab_enabled: Option(Bool),
     /// Whether users can only read (not send) messages in the Messages tab.
     messages_tab_read_only_enabled: Option(Bool),
+    /// Whether an agent's Tasks tab is shown. It is on unless set to `false`.
+    agent_tasks_enabled: Option(Bool),
   )
 }
 
@@ -875,10 +875,15 @@ pub fn app_home_decoder() -> decode.Decoder(AppHome) {
     "messages_tab_read_only_enabled",
     decode.bool,
   )
+  use v_agent_tasks_enabled <- codec.optional_field(
+    "agent_tasks_enabled",
+    decode.bool,
+  )
   decode.success(AppHome(
     home_tab_enabled: v_home_tab_enabled,
     messages_tab_enabled: v_messages_tab_enabled,
     messages_tab_read_only_enabled: v_messages_tab_read_only_enabled,
+    agent_tasks_enabled: v_agent_tasks_enabled,
   ))
 }
 
@@ -892,6 +897,7 @@ pub fn app_home_to_json(it: AppHome) -> json.Json {
       it.messages_tab_read_only_enabled,
       json.bool,
     ),
+    codec.optional("agent_tasks_enabled", it.agent_tasks_enabled, json.bool),
   ])
 }
 
@@ -2070,62 +2076,36 @@ pub fn custom_type_to_json(it: CustomType) -> json.Json {
   ])
 }
 
-/// A message metadata event declaration: either an `object` schema or a
-/// `reference`.
+/// A message metadata event declaration.
 pub type MetadataEventSchema {
   MetadataEventSchema(
-    object: Option(EventObjectSchema),
-    reference: Option(EventReferenceSchema),
+    /// `object`, to declare the event's fields with the properties here, or a
+    /// reference to a custom type such as `#/types/incident`.
+    type_: String,
+    title: Option(String),
+    description: Option(String),
+    default: Option(value.Value),
+    /// Up to 10.
+    examples: Option(List(value.Value)),
+    nullable: Option(Bool),
+    is_required: Option(Bool),
+    is_hidden: Option(Bool),
+    hint: Option(String),
+    /// For `object`: the names of the required properties.
+    required: Option(List(String)),
+    additional_properties: Option(Bool),
+    /// For `object`: property schemas, max 50.
+    properties: Option(dict.Dict(String, value.Value)),
+    /// For `object`.
+    choices: Option(List(EventChoice)),
+    /// For `object`.
+    render_condition: Option(RenderCondition),
   )
 }
 
 /// Decodes `MetadataEventSchema` from json.
 pub fn metadata_event_schema_decoder() -> decode.Decoder(MetadataEventSchema) {
-  use v_object <- codec.optional_field(
-    "object",
-    decode.recursive(event_object_schema_decoder),
-  )
-  use v_reference <- codec.optional_field(
-    "reference",
-    decode.recursive(event_reference_schema_decoder),
-  )
-  decode.success(MetadataEventSchema(object: v_object, reference: v_reference))
-}
-
-/// Encodes `MetadataEventSchema` as json.
-pub fn metadata_event_schema_to_json(it: MetadataEventSchema) -> json.Json {
-  codec.object([
-    codec.optional("object", it.object, event_object_schema_to_json),
-    codec.optional("reference", it.reference, event_reference_schema_to_json),
-  ])
-}
-
-/// `events.<event_type>.object`.
-pub type EventObjectSchema {
-  EventObjectSchema(
-    /// The reference says "Object containing three properties: string type,
-    /// object enum, and string title", so this is kept as json.
-    object_type: value.Value,
-    title: Option(String),
-    description: Option(String),
-    default: Option(value.Value),
-    examples: Option(List(value.Value)),
-    required: Option(List(String)),
-    additional_properties: Option(Bool),
-    nullable: Option(Bool),
-    /// Property schemas, max 50.
-    properties: Option(dict.Dict(String, value.Value)),
-    is_required: Option(Bool),
-    is_hidden: Option(Bool),
-    hint: Option(String),
-    choices: Option(List(EventChoice)),
-    render_condition: Option(RenderCondition),
-  )
-}
-
-/// Decodes `EventObjectSchema` from json.
-pub fn event_object_schema_decoder() -> decode.Decoder(EventObjectSchema) {
-  use v_object_type <- decode.field("type", value.decoder())
+  use v_type_ <- decode.field("type", decode.string)
   use v_title <- codec.optional_field("title", decode.string)
   use v_description <- codec.optional_field("description", decode.string)
   use v_default <- codec.optional_field("default", value.decoder())
@@ -2133,19 +2113,19 @@ pub fn event_object_schema_decoder() -> decode.Decoder(EventObjectSchema) {
     "examples",
     decode.list(value.decoder()),
   )
+  use v_nullable <- codec.optional_field("nullable", decode.bool)
+  use v_is_required <- codec.optional_field("is_required", decode.bool)
+  use v_is_hidden <- codec.optional_field("is_hidden", decode.bool)
+  use v_hint <- codec.optional_field("hint", decode.string)
   use v_required <- codec.optional_field("required", decode.list(decode.string))
   use v_additional_properties <- codec.optional_field(
     "additionalProperties",
     decode.bool,
   )
-  use v_nullable <- codec.optional_field("nullable", decode.bool)
   use v_properties <- codec.optional_field(
     "properties",
     decode.dict(decode.string, value.decoder()),
   )
-  use v_is_required <- codec.optional_field("is_required", decode.bool)
-  use v_is_hidden <- codec.optional_field("is_hidden", decode.bool)
-  use v_hint <- codec.optional_field("hint", decode.string)
   use v_choices <- codec.optional_field(
     "choices",
     decode.list(decode.recursive(event_choice_decoder)),
@@ -2154,39 +2134,39 @@ pub fn event_object_schema_decoder() -> decode.Decoder(EventObjectSchema) {
     "render_condition",
     decode.recursive(render_condition_decoder),
   )
-  decode.success(EventObjectSchema(
-    object_type: v_object_type,
+  decode.success(MetadataEventSchema(
+    type_: v_type_,
     title: v_title,
     description: v_description,
     default: v_default,
     examples: v_examples,
-    required: v_required,
-    additional_properties: v_additional_properties,
     nullable: v_nullable,
-    properties: v_properties,
     is_required: v_is_required,
     is_hidden: v_is_hidden,
     hint: v_hint,
+    required: v_required,
+    additional_properties: v_additional_properties,
+    properties: v_properties,
     choices: v_choices,
     render_condition: v_render_condition,
   ))
 }
 
-/// Encodes `EventObjectSchema` as json.
-pub fn event_object_schema_to_json(it: EventObjectSchema) -> json.Json {
+/// Encodes `MetadataEventSchema` as json.
+pub fn metadata_event_schema_to_json(it: MetadataEventSchema) -> json.Json {
   codec.object([
-    codec.field("type", value.to_json(it.object_type)),
+    codec.field("type", json.string(it.type_)),
     codec.optional("title", it.title, json.string),
     codec.optional("description", it.description, json.string),
     codec.optional("default", it.default, value.to_json),
     codec.optional("examples", it.examples, codec.list(value.to_json)),
-    codec.optional("required", it.required, codec.list(json.string)),
-    codec.optional("additionalProperties", it.additional_properties, json.bool),
     codec.optional("nullable", it.nullable, json.bool),
-    codec.optional("properties", it.properties, codec.dict(value.to_json)),
     codec.optional("is_required", it.is_required, json.bool),
     codec.optional("is_hidden", it.is_hidden, json.bool),
     codec.optional("hint", it.hint, json.string),
+    codec.optional("required", it.required, codec.list(json.string)),
+    codec.optional("additionalProperties", it.additional_properties, json.bool),
+    codec.optional("properties", it.properties, codec.dict(value.to_json)),
     codec.optional("choices", it.choices, codec.list(event_choice_to_json)),
     codec.optional(
       "render_condition",
@@ -2266,61 +2246,34 @@ pub fn render_condition_to_json(it: RenderCondition) -> json.Json {
   ])
 }
 
-/// `events.<event_type>.reference`.
-pub type EventReferenceSchema {
-  EventReferenceSchema(
-    /// A user-defined type reference, `^(?!slack)(\w*#)/(\w+)/(\w+)$`.
-    reference_type: String,
-    title: Option(String),
-    description: Option(String),
-    default: Option(value.Value),
-    examples: Option(List(value.Value)),
-    nullable: Option(Bool),
-    is_required: Option(Bool),
-    is_hidden: Option(Bool),
-    hint: Option(String),
+/// `external_auth_providers`.
+pub type ExternalAuthProviders {
+  ExternalAuthProviders(
+    /// OAuth 2.0 providers, by a provider key of your choosing. Other parts of
+    /// the manifest name a provider by its key.
+    oauth2: Option(dict.Dict(String, ExternalAuthProvider)),
   )
 }
 
-/// Decodes `EventReferenceSchema` from json.
-pub fn event_reference_schema_decoder() -> decode.Decoder(EventReferenceSchema) {
-  use v_reference_type <- decode.field("type", decode.string)
-  use v_title <- codec.optional_field("title", decode.string)
-  use v_description <- codec.optional_field("description", decode.string)
-  use v_default <- codec.optional_field("default", value.decoder())
-  use v_examples <- codec.optional_field(
-    "examples",
-    decode.list(value.decoder()),
+/// Decodes `ExternalAuthProviders` from json.
+pub fn external_auth_providers_decoder() -> decode.Decoder(
+  ExternalAuthProviders,
+) {
+  use v_oauth2 <- codec.optional_field(
+    "oauth2",
+    decode.dict(decode.string, decode.recursive(external_auth_provider_decoder)),
   )
-  use v_nullable <- codec.optional_field("nullable", decode.bool)
-  use v_is_required <- codec.optional_field("is_required", decode.bool)
-  use v_is_hidden <- codec.optional_field("is_hidden", decode.bool)
-  use v_hint <- codec.optional_field("hint", decode.string)
-  decode.success(EventReferenceSchema(
-    reference_type: v_reference_type,
-    title: v_title,
-    description: v_description,
-    default: v_default,
-    examples: v_examples,
-    nullable: v_nullable,
-    is_required: v_is_required,
-    is_hidden: v_is_hidden,
-    hint: v_hint,
-  ))
+  decode.success(ExternalAuthProviders(oauth2: v_oauth2))
 }
 
-/// Encodes `EventReferenceSchema` as json.
-pub fn event_reference_schema_to_json(it: EventReferenceSchema) -> json.Json {
+/// Encodes `ExternalAuthProviders` as json.
+pub fn external_auth_providers_to_json(it: ExternalAuthProviders) -> json.Json {
   codec.object([
-    codec.field("type", json.string(it.reference_type)),
-    codec.optional("title", it.title, json.string),
-    codec.optional("description", it.description, json.string),
-    codec.optional("default", it.default, value.to_json),
-    codec.optional("examples", it.examples, codec.list(value.to_json)),
-    codec.optional("nullable", it.nullable, json.bool),
-    codec.optional("is_required", it.is_required, json.bool),
-    codec.optional("is_hidden", it.is_hidden, json.bool),
-    codec.optional("hint", it.hint, json.string),
+    codec.optional(
+      "oauth2",
+      it.oauth2,
+      codec.dict(external_auth_provider_to_json),
+    ),
   ])
 }
 
@@ -2413,6 +2366,10 @@ pub type ExternalAuthOptions {
     /// Whether this provider uses PKCE.
     use_pkce: Option(Bool),
     token_url_config: Option(TokenUrlConfig),
+    /// Named groups of scopes.
+    scope_groups: Option(dict.Dict(String, ScopeGroup)),
+    /// Whether the redirect URI is built from the app ID and the provider.
+    use_app_aware_redirect_callback: Option(Bool),
   )
 }
 
@@ -2439,6 +2396,14 @@ pub fn external_auth_options_decoder() -> decode.Decoder(ExternalAuthOptions) {
     "token_url_config",
     decode.recursive(token_url_config_decoder),
   )
+  use v_scope_groups <- codec.optional_field(
+    "scope_groups",
+    decode.dict(decode.string, decode.recursive(scope_group_decoder)),
+  )
+  use v_use_app_aware_redirect_callback <- codec.optional_field(
+    "use_app_aware_redirect_callback",
+    decode.bool,
+  )
   decode.success(ExternalAuthOptions(
     client_id: v_client_id,
     scope: v_scope,
@@ -2449,6 +2414,8 @@ pub fn external_auth_options_decoder() -> decode.Decoder(ExternalAuthOptions) {
     identity_config: v_identity_config,
     use_pkce: v_use_pkce,
     token_url_config: v_token_url_config,
+    scope_groups: v_scope_groups,
+    use_app_aware_redirect_callback: v_use_app_aware_redirect_callback,
   ))
 }
 
@@ -2476,6 +2443,34 @@ pub fn external_auth_options_to_json(it: ExternalAuthOptions) -> json.Json {
       it.token_url_config,
       token_url_config_to_json,
     ),
+    codec.optional(
+      "scope_groups",
+      it.scope_groups,
+      codec.dict(scope_group_to_json),
+    ),
+    codec.optional(
+      "use_app_aware_redirect_callback",
+      it.use_app_aware_redirect_callback,
+      json.bool,
+    ),
+  ])
+}
+
+/// A named group of scopes in `scope_groups`.
+pub type ScopeGroup {
+  ScopeGroup(scope: List(String))
+}
+
+/// Decodes `ScopeGroup` from json.
+pub fn scope_group_decoder() -> decode.Decoder(ScopeGroup) {
+  use v_scope <- decode.field("scope", decode.list(decode.string))
+  decode.success(ScopeGroup(scope: v_scope))
+}
+
+/// Encodes `ScopeGroup` as json.
+pub fn scope_group_to_json(it: ScopeGroup) -> json.Json {
+  codec.object([
+    codec.field("scope", json.array(it.scope, json.string)),
   ])
 }
 
@@ -2599,6 +2594,8 @@ pub type McpServer {
     headers: Option(dict.Dict(String, String)),
     /// An emoji such as `:robot_face:`.
     icon_emoji: Option(String),
+    /// What the server lets Slackbot do. Max 80 characters.
+    description: Option(String),
   )
 }
 
@@ -2615,12 +2612,14 @@ pub fn mcp_server_decoder() -> decode.Decoder(McpServer) {
     decode.dict(decode.string, decode.string),
   )
   use v_icon_emoji <- codec.optional_field("icon_emoji", decode.string)
+  use v_description <- codec.optional_field("description", decode.string)
   decode.success(McpServer(
     url: v_url,
     auth_provider_key: v_auth_provider_key,
     auth_type: v_auth_type,
     headers: v_headers,
     icon_emoji: v_icon_emoji,
+    description: v_description,
   ))
 }
 
@@ -2632,6 +2631,7 @@ pub fn mcp_server_to_json(it: McpServer) -> json.Json {
     codec.optional("auth_type", it.auth_type, mcp_auth_type_to_json),
     codec.optional("headers", it.headers, codec.dict(json.string)),
     codec.optional("icon_emoji", it.icon_emoji, json.string),
+    codec.optional("description", it.description, json.string),
   ])
 }
 

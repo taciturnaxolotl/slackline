@@ -16,7 +16,8 @@ import slackline/api/admin/slackbot
 import slackline/common
 import slackline/internal/codec
 
-/// Only return skills in this category. _Acceptable values:_ `communication`
+/// Only return skills in this built-in category. Cannot be combined with
+/// `custom_category_id`. _Acceptable values:_ `communication`
 /// `customer_support` `data_and_analytics` `engineering` `product_management`
 /// `productivity` `professional_development` `project_management` `sales`
 /// `system` `team_management` `other`
@@ -107,4 +108,14 @@ pub fn sort_dir(
     "sort_dir",
     common.sort_direction_to_string(sort_dir),
   )
+}
+
+/// Only return skills in this custom category from the caller's organization.
+/// Requires custom categories to be enabled for the caller. Cannot be combined
+/// with `category`.
+pub fn custom_category_id(
+  call: slackline.Call(slackbot.SkillsList, r),
+  custom_category_id: String,
+) -> slackline.Call(slackbot.SkillsList, r) {
+  slackline.with_param(call, "custom_category_id", custom_category_id)
 }

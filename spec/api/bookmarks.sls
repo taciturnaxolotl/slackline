@@ -5,6 +5,8 @@ module slackline/api/bookmarks
 record Bookmark {
   /// The bookmark ID.
   id: String
+  /// The folder the bookmark is in, a `local_folder` bookmark.
+  parent_id: String?
   /// The channel the bookmark belongs to.
   channel_id: String?
   /// Title of the bookmark.
@@ -15,7 +17,7 @@ record Bookmark {
   emoji: String?
   /// URL of the bookmark's icon.
   icon_url: String?
-  /// The type of the bookmark, such as `link`.
+  /// The type of the bookmark, such as `link`, or `local_folder` for a folder.
   "type" as bookmark_type: String?
   /// ID of the bookmarked entity, for message and file bookmarks.
   entity_id: String?
@@ -33,6 +35,7 @@ record Bookmark {
   shortcut_id: String?
   /// ID of the app, for app bookmarks.
   app_id: String?
+  app_action_id: String?
 }
 
 /// A response holding one bookmark.

@@ -76,3 +76,13 @@ pub fn mcp_servers(
     json.to_string(json.array(mcp_servers, value.to_json)),
   )
 }
+
+/// An existing custom category ID from the caller's organization. Requires
+/// custom categories to be enabled for the caller. Cannot be combined with
+/// `category`.
+pub fn custom_category_id(
+  call: slackline.Call(slackbot.SkillsCreate, r),
+  custom_category_id: String,
+) -> slackline.Call(slackbot.SkillsCreate, r) {
+  slackline.with_param(call, "custom_category_id", custom_category_id)
+}

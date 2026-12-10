@@ -672,7 +672,7 @@ pub fn agents_conversations_get_canvas_0_test() {
 pub fn agents_conversations_list_views_0_test() {
   let assert Ok(_) =
     json.parse(
-      "{\"ok\":true,\"views\":[{\"content_version\":3,\"date_added\":1717171717,\"file_id\":\"F1234567890\",\"label\":\"Coverage\",\"view_id\":\"T1234567890\",\"view_key\":\"reports/coverage.html\"},{\"content_version\":5,\"date_added\":1717171800,\"file_id\":\"F0987654321\",\"label\":\"Diff\",\"view_id\":\"T0987654321\"},{\"content_version\":1,\"date_added\":1717171900,\"file_id\":\"F1111111111\",\"label\":\"Plan\",\"view_id\":\"T1111111111\",\"view_key\":\"plan\"}]}",
+      "{\"ok\":true,\"session_views\":[{\"content_version\":3,\"date_added\":1794500000,\"file_id\":\"F0123456789\",\"name\":\"Coverage\",\"owner_bot_user_id\":\"U0123456789\",\"type\":\"html\",\"view_id\":\"Ct0123456789\",\"view_key\":\"reports/coverage.html\"},{\"content_version\":2,\"date_added\":1794500100,\"file_id\":\"F0123456790\",\"type\":\"diff\",\"view_id\":\"code\"},{\"content_version\":1,\"date_added\":1794500150,\"file_id\":\"F0123456791\",\"name\":\"Retry fix\",\"owner_bot_user_id\":\"U0123456789\",\"type\":\"diff\",\"view_id\":\"Ct0123456791\",\"view_key\":\"diffs/retry-fix\"},{\"content_version\":1,\"date_added\":1794500180,\"file_id\":\"F0123456792\",\"name\":\"Launch checklist\",\"owner_bot_user_id\":\"U0123456789\",\"type\":\"list\",\"view_id\":\"Ct0123456792\"},{\"content_version\":1,\"date_added\":1794500200,\"name\":\"Migrate billing cron\",\"owner_bot_user_id\":\"U0123456789\",\"pr_url\":\"https://github.com/borant/billing/pull/42\",\"type\":\"pull_request\",\"view_id\":\"Ct0123456790\",\"view_key\":\"borant/billing#42\"}],\"views\":[{\"content_version\":3,\"date_added\":1794500000,\"file_id\":\"F0123456789\",\"label\":\"Coverage\",\"view_id\":\"Ct0123456789\",\"view_key\":\"reports/coverage.html\"}]}",
       agents.conversations_list_views_response_decoder(),
     )
 }
@@ -970,11 +970,11 @@ pub fn auth_test_2_test() {
     )
 }
 
-/// bookmarks.add: Typical success response
+/// bookmarks.add: Typical success response when creating a folder
 pub fn bookmarks_add_0_test() {
   let assert Ok(_) =
     json.parse(
-      "{\"bookmark\":{\"app_id\":null,\"channel_id\":\"C1RQ000\",\"date_created\":1644956055,\"date_updated\":0,\"emoji\":\":clap:\",\"entity_id\":null,\"icon_url\":\"https://www.google.com/favicon.ico\",\"id\":\"Bk033XFJ9BTJ\",\"last_updated_by_team_id\":\"T018DF03GHY\",\"last_updated_by_user_id\":\"U0334B6G6G5\",\"link\":\"https://google.com\",\"rank\":\"g\",\"shortcut_id\":null,\"title\":\"bookmark-1\",\"type\":\"link\"},\"ok\":true}",
+      "{\"bookmark\":{\"app_action_id\":\"\",\"app_id\":\"\",\"channel_id\":\"C1RQ000\",\"date_created\":1644956055,\"date_updated\":0,\"emoji\":null,\"entity_id\":null,\"icon_url\":null,\"id\":\"Bk033XFJ9BTJ\",\"last_updated_by_team_id\":\"T018DF03GHY\",\"last_updated_by_user_id\":\"U0334B6G6G5\",\"link\":\"\",\"parent_id\":null,\"rank\":\"g\",\"shortcut_id\":\"\",\"title\":\"Runbooks\",\"type\":\"local_folder\"},\"ok\":true}",
       bookmarks.bookmark_response_decoder(),
     )
 }
@@ -988,11 +988,11 @@ pub fn bookmarks_edit_0_test() {
     )
 }
 
-/// bookmarks.list: Typical success response
+/// bookmarks.list: Typical success response with a folder and a link inside it
 pub fn bookmarks_list_0_test() {
   let assert Ok(_) =
     json.parse(
-      "{\"bookmarks\":[{\"app_id\":null,\"channel_id\":\"C1RQ000\",\"date_created\":1644956055,\"date_updated\":0,\"emoji\":\":clap:\",\"entity_id\":null,\"icon_url\":\"https://www.google.com/favicon.ico\",\"id\":\"Bk123ABC4DEF\",\"last_updated_by_team_id\":\"T012AB34CDE\",\"last_updated_by_user_id\":\"U0123A1B1C1\",\"link\":\"https://google.com\",\"rank\":\"g\",\"shortcut_id\":null,\"title\":\"bookmark-1\",\"type\":\"link\"}],\"ok\":true}",
+      "{\"bookmarks\":[{\"app_action_id\":\"\",\"app_id\":\"\",\"channel_id\":\"C1RQ000\",\"date_created\":1644956624,\"date_updated\":0,\"emoji\":null,\"entity_id\":null,\"icon_url\":\"https://example.com/favicon.ico\",\"id\":\"Bk123ABC4DEG\",\"last_updated_by_team_id\":\"T012AB34CDE\",\"last_updated_by_user_id\":\"U0123A1B1C1\",\"link\":\"https://example.com/runbooks/incidents\",\"parent_id\":\"Bk123ABC4DEF\",\"rank\":\"U\",\"shortcut_id\":\"\",\"title\":\"Incident runbook\",\"type\":\"link\"},{\"app_action_id\":\"\",\"app_id\":\"\",\"channel_id\":\"C1RQ000\",\"date_created\":1644956055,\"date_updated\":0,\"emoji\":null,\"entity_id\":null,\"icon_url\":null,\"id\":\"Bk123ABC4DEF\",\"last_updated_by_team_id\":\"T012AB34CDE\",\"last_updated_by_user_id\":\"U0123A1B1C1\",\"link\":\"\",\"parent_id\":null,\"rank\":\"U\",\"shortcut_id\":\"\",\"title\":\"Runbooks\",\"type\":\"local_folder\"}],\"ok\":true}",
       bookmarks.list_response_decoder(),
     )
 }
@@ -1620,7 +1620,7 @@ pub fn oauth_v2_complete_short_token_rotation_0_test() {
 pub fn oauth_v2_user_access_0_test() {
   let assert Ok(_) =
     json.parse(
-      "{\"access_token\":\"xoxp-123456789...\",\"authed_user\":{\"id\":\"U12345\",\"scope\":\"openid,email,profile\"},\"id_token\":\"eyJhbGciOiJSUzI1Ni...\",\"ok\":true,\"team\":{\"id\":\"T012345\"},\"token_type\":\"user\"}",
+      "{\"access_token\":\"xoxp-123456789...\",\"app_id\":\"A12345\",\"enterprise\":null,\"is_enterprise_install\":false,\"ok\":true,\"scope\":\"users:read\",\"team\":{\"id\":\"T012345\",\"name\":\"Example Workspace\"},\"token_type\":\"Bearer\",\"user_id\":\"U12345\"}",
       oauth.oauth_v2_access_response_decoder(),
     )
 }
@@ -1964,6 +1964,51 @@ pub fn slack_lists_items_list_2_test() {
     )
 }
 
+/// slackbot.feedback.list: Typical success response
+pub fn slackbot_feedback_list_0_test() {
+  let assert Ok(_) =
+    json.parse(
+      "{\"feedback\":[{\"conversation_id\":\"1791221475379849\",\"date_created\":1791221500,\"feedback_selections\":[\"inaccurate_information\"],\"messages\":[{\"role\":\"user\",\"text\":\"What were our Q3 sales numbers?\"},{\"role\":\"assistant\",\"text\":\"Q3 sales were $4.2M, up 8% from Q2.\"}],\"messages_status\":\"shared\",\"rating\":\"negative\",\"team_id\":\"T0123ABCD\",\"unique_id\":\"aQ3x7Kp2mZ9vB4nL8cR1tY6w\",\"user_comments\":\"It used last quarter's numbers.\",\"user_id\":\"U0123ABCD\"}],\"ok\":true,\"response_metadata\":{\"next_cursor\":\"dGVhbTpDMDYxRkE1UEI=\"}}",
+      api_slackbot.feedback_list_response_decoder(),
+    )
+}
+
+/// slackbot.skillSets.create: Typical success response
+pub fn slackbot_skill_sets_create_0_test() {
+  let assert Ok(_) =
+    json.parse(
+      "{\"ok\":true,\"skill_set\":{\"access\":\"owner\",\"creator_id\":\"U0123ABCD\",\"date_created\":1790000000,\"date_updated\":1790000000,\"description\":\"Skills for preparing customer calls and following up on deals.\",\"display_name\":\"Sales toolkit\",\"id\":\"F0123ABC456\",\"is_in_library\":true,\"permalink\":\"https://example.slack.com/docs/T0123ABCD/F0123ABC456\",\"skill_count\":0}}",
+      api_slackbot.skill_set_response_decoder(),
+    )
+}
+
+/// slackbot.skillSets.info: Typical success response
+pub fn slackbot_skill_sets_info_0_test() {
+  let assert Ok(_) =
+    json.parse(
+      "{\"items\":[{\"skill\":{\"access\":\"read\",\"category\":\"sales\",\"creator_id\":\"U0123ABCD\",\"date_created\":1790000000,\"date_updated\":1790100000,\"description\":\"Summarizes recent conversations with a customer before a call.\",\"display_name\":\"Call prep\",\"example_prompt\":\"Use {skill} to prep for my call with Acme\",\"id\":\"F0123ABCD\",\"instructions\":null,\"is_official\":true,\"library_count\":140,\"mcp_servers\":[],\"name\":null,\"permalink\":\"https://example.slack.com/docs/T0123ABCD/F0123ABCD\",\"type\":\"canvas\",\"usage_count\":920,\"visibility\":\"anyone_can_view\"},\"skill_id\":\"F0123ABCD\"},{\"skill\":null,\"skill_id\":\"F0456EFGH\"}],\"ok\":true,\"skill_set\":{\"access\":\"write\",\"creator_id\":\"U0123ABCD\",\"date_created\":1790000000,\"date_updated\":1790100000,\"description\":\"Skills for preparing customer calls and following up on deals.\",\"display_name\":\"Sales toolkit\",\"id\":\"F0789IJKL\",\"is_in_library\":true,\"permalink\":\"https://example.slack.com/docs/T0123ABCD/F0789IJKL\",\"skill_count\":2}}",
+      api_slackbot.skill_sets_info_response_decoder(),
+    )
+}
+
+/// slackbot.skillSets.list: Typical success response
+pub fn slackbot_skill_sets_list_0_test() {
+  let assert Ok(_) =
+    json.parse(
+      "{\"ok\":true,\"response_metadata\":{\"next_cursor\":\"dGVhbTpDMDYxRkE1UEI=\"},\"skill_sets\":[{\"access\":\"write\",\"creator_id\":\"U0123ABCD\",\"date_created\":1790000000,\"date_updated\":1790100000,\"description\":\"Skills for preparing customer calls and following up on deals.\",\"display_name\":\"Sales toolkit\",\"id\":\"F0789IJKL\",\"is_in_library\":true,\"permalink\":\"https://example.slack.com/docs/T0123ABCD/F0789IJKL\",\"skill_count\":2}]}",
+      api_slackbot.skill_sets_list_response_decoder(),
+    )
+}
+
+/// slackbot.skillSets.update: Typical success response
+pub fn slackbot_skill_sets_update_0_test() {
+  let assert Ok(_) =
+    json.parse(
+      "{\"ok\":true,\"skill_set\":{\"access\":\"write\",\"creator_id\":\"U0123ABCD\",\"date_created\":1790000000,\"date_updated\":1790100000,\"description\":\"Skills for preparing customer calls, writing proposals, and following up on deals.\",\"display_name\":\"Sales toolkit\",\"id\":\"F0789IJKL\",\"is_in_library\":true,\"permalink\":\"https://example.slack.com/docs/T0123ABCD/F0789IJKL\",\"skill_count\":2}}",
+      api_slackbot.skill_set_response_decoder(),
+    )
+}
+
 /// slackbot.skills.create: Typical success response
 pub fn slackbot_skills_create_0_test() {
   let assert Ok(_) =
@@ -1997,6 +2042,15 @@ pub fn slackbot_skills_update_0_test() {
     json.parse(
       "{\"ok\":true,\"skill\":{\"access\":\"write\",\"category\":\"productivity\",\"creator_id\":\"U0123ABCD\",\"date_created\":1790000000,\"date_updated\":1790100000,\"description\":\"Reviews information from Slack and your calendar to suggest priorities for the day.\",\"display_name\":\"Daily priorities\",\"example_prompt\":\"Run {skill} for today\",\"id\":\"F0123ABCD\",\"instructions\":null,\"is_official\":true,\"library_count\":312,\"mcp_servers\":[{\"app_id\":\"A0123ABCD\",\"display_name\":\"Google Calendar\",\"is_available\":true,\"server_id\":\"Amcp0456EFGH\",\"service_type\":\"app\"}],\"name\":null,\"permalink\":\"https://example.slack.com/docs/T0123ABCD/F0123ABCD\",\"type\":\"canvas\",\"usage_count\":1840,\"visibility\":\"anyone_can_view\"}}",
       api_slackbot.skills_update_response_decoder(),
+    )
+}
+
+/// slackbot.traces.list: Typical success response
+pub fn slackbot_traces_list_0_test() {
+  let assert Ok(_) =
+    json.parse(
+      "{\"ok\":true,\"response_metadata\":{\"next_cursor\":\"dGVhbTpDMDYxRkE1UEI=\"},\"traces_data\":{\"resourceSpans\":[{\"resource\":{\"attributes\":[{\"key\":\"service.name\",\"value\":{\"stringValue\":\"slackbot\"}},{\"key\":\"slack.enterprise_id\",\"value\":{\"stringValue\":\"E0123ABCD\"}}]},\"scopeSpans\":[{\"scope\":{\"name\":\"slack.slackbot\",\"version\":\"1\"},\"spans\":[{\"attributes\":[{\"key\":\"gen_ai.operation.name\",\"value\":{\"stringValue\":\"invoke_agent\"}},{\"key\":\"gen_ai.conversation.id\",\"value\":{\"stringValue\":\"1791221475379849\"}},{\"key\":\"gen_ai.slack.unique_id\",\"value\":{\"stringValue\":\"aQ3x7Kp2mZ9vB4nL8cR1tY6w\"}},{\"key\":\"gen_ai.slack.turn_number\",\"value\":{\"intValue\":\"1\"}},{\"key\":\"gen_ai.slack.is_bot_initiated\",\"value\":{\"boolValue\":false}},{\"key\":\"gen_ai.response.finish_reasons\",\"value\":{\"arrayValue\":{\"values\":[{\"stringValue\":\"completed\"}]}}}],\"endTimeUnixNano\":\"1791221483120000000\",\"kind\":1,\"name\":\"invoke_agent slackbot\",\"spanId\":\"00f067aa0ba902b7\",\"startTimeUnixNano\":\"1791221475379849000\",\"status\":{\"code\":0},\"traceId\":\"4bf92f3577b34da6a3ce929d0e0e4736\"},{\"attributes\":[{\"key\":\"gen_ai.operation.name\",\"value\":{\"stringValue\":\"execute_tool\"}},{\"key\":\"gen_ai.tool.name\",\"value\":{\"stringValue\":\"mcp_search\"}},{\"key\":\"gen_ai.slack.mcp.server\",\"value\":{\"stringValue\":\"Example App\"}},{\"key\":\"gen_ai.slack.tool.result_status\",\"value\":{\"stringValue\":\"error\"}},{\"key\":\"gen_ai.slack.unique_id\",\"value\":{\"stringValue\":\"aQ3x7Kp2mZ9vB4nL8cR1tY6w\"}}],\"endTimeUnixNano\":\"1791221479400000000\",\"kind\":1,\"name\":\"execute_tool mcp_search\",\"parentSpanId\":\"00f067aa0ba902b7\",\"spanId\":\"a1b2c3d4e5f60718\",\"startTimeUnixNano\":\"1791221477000000000\",\"status\":{\"code\":2},\"traceId\":\"4bf92f3577b34da6a3ce929d0e0e4736\"}]}]}]}}",
+      api_slackbot.traces_list_response_decoder(),
     )
 }
 

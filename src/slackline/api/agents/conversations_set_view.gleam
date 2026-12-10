@@ -7,7 +7,7 @@
 ////
 //// ```gleam
 //// agents.conversations_set_view(channel_id: "channel_id")
-//// |> conversations_set_view.type_("type_")
+//// |> conversations_set_view.type_(type_)
 //// ```
 
 import gleam/json
@@ -15,21 +15,26 @@ import slackline
 import slackline/api/agents
 import slackline/block
 
-/// The kind of view to create or update. Defaults to `html`. Determines which
-/// other arguments are required: `html` and `diff` require `content`,
-/// `block_kit` requires `blocks`, and `canvas` requires `canvas_id`. Defaults
-/// to `html`.
+/// The kind of view to create or update: `html`, `diff`, `block_kit`, `canvas`,
+/// `list`, or `pull_request`. Defaults to `html`. Determines which other
+/// arguments are required: `html` requires exactly one of `content` or
+/// `file_id`, `diff` requires `content`, `block_kit` requires `blocks`,
+/// `canvas` requires `canvas_id`, `list` requires `list_id`, and `pull_request`
+/// requires `pr_url` and `view_key`. Defaults to `html`.
 pub fn type_(
   call: slackline.Call(agents.ConversationsSetView, r),
-  type_: String,
+  type_: agents.SessionViewType,
 ) -> slackline.Call(agents.ConversationsSetView, r) {
-  slackline.with_param(call, "type", type_)
+  slackline.with_param(call, "type", agents.session_view_type_to_string(type_))
 }
 
-/// Agent-assigned stable identity for the view (e.g. the source file path on
-/// the agent's machine). Used as the upsert key: calls with the same `view_key`
-/// update the same view. Required for `html`, `block_kit`, and `canvas` views;
-/// ignored for `diff` (a `diff` view is a per-channel singleton).
+/// Agent-assigned stable identity for the view (for example, the source file
+/// path on the agent's machine, or `owner/repo#number` for a pull request).
+/// Used as the upsert key: calls with the same `view_key` and `type` update the
+/// same view. Required for `html`, `block_kit`, and `pull_request` views.
+/// Optional for `diff`: omit it to write the channel's Code tab diff, or pass
+/// one to create or update a keyed diff with its own tab. Ignored for `canvas`
+/// and `list` (the canvas or list identifies the view).
 pub fn view_key(
   call: slackline.Call(agents.ConversationsSetView, r),
   view_key: String,
@@ -41,13 +46,25 @@ pub fn view_key(
 /// raw unified diff text. Capped at 1,000,000 bytes; larger content returns
 /// `content_too_large`. The cap is enforced by the handler (not schema
 /// `maxLength`) so the documented error code actually surfaces instead of a
-/// generic argument-validation failure. Required when `type` is `html` or
-/// `diff`.
+/// generic argument-validation failure. Required when `type` is `diff`. For
+/// `html`, pass exactly one of `content` or `file_id`.
 pub fn content(
   call: slackline.Call(agents.ConversationsSetView, r),
   content: String,
 ) -> slackline.Call(agents.ConversationsSetView, r) {
   slackline.with_param(call, "content", content)
+}
+
+/// For `html` views: ID of an HTML file your bot uploaded, attached as the view
+/// instead of `content`. Subject to the same 1,000,000 byte cap as `content`,
+/// and can't be combined with `csp`. Your app owns the file: to change the
+/// view, upload a new file and call again with the same `view_key`. Ignored for
+/// other view types.
+pub fn file_id(
+  call: slackline.Call(agents.ConversationsSetView, r),
+  file_id: String,
+) -> slackline.Call(agents.ConversationsSetView, r) {
+  slackline.with_param(call, "file_id", file_id)
 }
 
 /// Block Kit blocks to render in the view tab. Required when `type` is
@@ -70,6 +87,28 @@ pub fn canvas_id(
   canvas_id: String,
 ) -> slackline.Call(agents.ConversationsSetView, r) {
   slackline.with_param(call, "canvas_id", canvas_id)
+}
+
+/// Encoded ID of the Slack List to attach as the view. Required when `type` is
+/// `list`; ignored otherwise. The list must be one the calling agent created or
+/// one already shared in the channel. If the list already has a tab in the
+/// channel, that tab is reused and keeps its access level.
+pub fn list_id(
+  call: slackline.Call(agents.ConversationsSetView, r),
+  list_id: String,
+) -> slackline.Call(agents.ConversationsSetView, r) {
+  slackline.with_param(call, "list_id", list_id)
+}
+
+/// For `pull_request` views: URL of the pull request to show, such as
+/// `https://github.com/borant/billing/pull/42`. Must be a pull request on
+/// `github.com`. Slack stores it in canonical form. Required when `type` is
+/// `pull_request`; ignored otherwise.
+pub fn pr_url(
+  call: slackline.Call(agents.ConversationsSetView, r),
+  pr_url: String,
+) -> slackline.Call(agents.ConversationsSetView, r) {
+  slackline.with_param(call, "pr_url", pr_url)
 }
 
 /// For `canvas` views: access level granted to the channel for the canvas tab.
@@ -97,7 +136,11 @@ pub fn agent_content_hash(
   slackline.with_param(call, "agent_content_hash", agent_content_hash)
 }
 
-/// For `diff` views: base branch name for display purposes.
+/// For `diff` views: base branch name for display purposes. With no `view_key`,
+/// it is the channel's base branch; with a `view_key`, it is stored on that
+/// diff only. If omitted, a keyed diff keeps its stored branch, or shows the
+/// channel's. An empty string clears a keyed diff's stored branch, so it shows
+/// the channel's.
 pub fn base_branch(
   call: slackline.Call(agents.ConversationsSetView, r),
   base_branch: String,
@@ -105,7 +148,11 @@ pub fn base_branch(
   slackline.with_param(call, "base_branch", base_branch)
 }
 
-/// For `diff` views: head branch name for display purposes.
+/// For `diff` views: head branch name for display purposes. With no `view_key`,
+/// it is the channel's head branch; with a `view_key`, it is stored on that
+/// diff only. If omitted, a keyed diff keeps its stored branch, or shows the
+/// channel's. An empty string clears a keyed diff's stored branch, so it shows
+/// the channel's.
 pub fn head_branch(
   call: slackline.Call(agents.ConversationsSetView, r),
   head_branch: String,
@@ -114,8 +161,12 @@ pub fn head_branch(
 }
 
 /// Display label for the view tab. Preferred over the legacy `label` argument
-/// (`name` wins if both are supplied). Defaults to the last path segment of
-/// `view_key`, stripped of any `.html` or `.htm` extension.
+/// (`name` wins if both are supplied). For `html`, `block_kit`, and
+/// `pull_request` views, defaults to the last path segment of `view_key`,
+/// stripped of any `.html` or `.htm` extension; a keyed diff defaults to
+/// `Diff`. For `canvas` and `list` views there is no default: without a `name`,
+/// the tab shows the canvas or list's own title. Ignored for the Code tab diff
+/// (a `diff` with no `view_key`).
 pub fn name(
   call: slackline.Call(agents.ConversationsSetView, r),
   name: String,
@@ -125,7 +176,7 @@ pub fn name(
 
 /// Deprecated alias for `name`. Display label for the view tab. Defaults to the
 /// last path segment of `view_key`, stripped of any `.html` or `.htm`
-/// extension.
+/// extension; a keyed diff defaults to `Diff`.
 pub fn label(
   call: slackline.Call(agents.ConversationsSetView, r),
   label: String,
