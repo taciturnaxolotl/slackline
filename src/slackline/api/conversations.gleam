@@ -1484,9 +1484,9 @@ pub fn leave_response_decoder() -> decode.Decoder(LeaveResponse) {
 ///
 /// Rate limit tier: `t3`.
 ///
-/// Documented errors: `cant_leave_general`, `channel_not_found`, `is_archived`,
-/// `last_member`, `method_not_supported_for_channel_type`,
-/// `user_is_restricted`.
+/// Documented errors: `cant_leave_general`, `cant_leave_permission_denied`,
+/// `channel_not_found`, `is_archived`, `last_member`,
+/// `method_not_supported_for_channel_type`, `user_is_restricted`.
 pub fn leave(channel channel: String) -> slackline.Call(Leave, LeaveResponse) {
   slackline.call(
     "conversations.leave",
@@ -1917,10 +1917,11 @@ pub fn request_shared_invite_approve_response_decoder() -> decode.Decoder(
 ///
 /// Rate limit tier: `t2`.
 ///
-/// Documented errors: `channel_not_found`, `invite_already_approved`,
-/// `invite_already_denied`, `invite_expired`, `invite_not_found`,
-/// `message_too_long`, `no_external_invite_permission`, `restricted_action`,
-/// `team_not_found`, `user_not_found`.
+/// Documented errors: `cant_invite`, `channel_not_found`,
+/// `feature_not_enabled`, `invite_already_approved`, `invite_already_denied`,
+/// `invite_expired`, `invite_not_found`, `message_too_long`,
+/// `no_external_invite_permission`, `restricted_action`, `team_not_found`,
+/// `user_not_found`.
 pub fn request_shared_invite_approve(
   invite_id invite_id: String,
 ) -> slackline.Call(

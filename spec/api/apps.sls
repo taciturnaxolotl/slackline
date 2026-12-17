@@ -53,6 +53,37 @@ method apps.auth.external.get {
   }
 }
 
+/// A collaborator on a managed app, from `apps.collaborators.list`.
+record AppCollaborator {
+  user_id: String
+}
+
+method apps.collaborators.add {
+  response Nil
+}
+
+method apps.collaborators.list {
+  response {
+    collaborators: List(AppCollaborator)?
+    response_metadata: ResponseMetadata?
+  }
+}
+
+method apps.collaborators.remove {
+  response {
+    /// Reminders, such as to rotate secrets the removed collaborator could see.
+    warnings: List(String)?
+  }
+}
+
+method apps.connectManager {
+  response {
+    /// The connected app's signing secret. Only returned to manager apps
+    /// approved to read it, in their own org.
+    signing_secret: String?
+  }
+}
+
 method apps.connections.open {
   response {
     /// WebSocket URL to connect to for Socket Mode.
@@ -160,6 +191,10 @@ method apps.datastore.update {
   }
 }
 
+method apps.disconnectManager {
+  response Nil
+}
+
 method apps.event.authorizations.list {
   response {
     /// Installations of the app the event is visible to.
@@ -178,8 +213,58 @@ method apps.icon.set {
   response Nil
 }
 
+/// Who can interact with a managed app, for `apps.managed.permissions.set`.
+enum ManagedAppPermission {
+  everyone
+  app_owner
+  /// Only the members and user groups listed in `user_ids` and `usergroup_ids`.
+  specific_users
+}
+
 method apps.managed.permissions.set {
+  args {
+    permissions: ManagedAppPermission
+  }
   response Nil
+}
+
+method apps.managed.teamAccess.revoke {
+  response Nil
+}
+
+/// Tokens `apps.managedInstall` issues for the managed app.
+record ManagedAppTokens {
+  /// App-level token with `connections:write`, if Socket Mode is enabled.
+  app_level_token: String?
+  /// Bot token, if bot scopes were requested.
+  bot_access_token: String?
+  /// Bot refresh token, if token rotation is enabled.
+  bot_refresh_token: String?
+  /// Seconds until the bot token expires.
+  bot_token_expires_in: Int?
+  /// User token for the calling user, if user scopes were requested. Never
+  /// returned to a bot-token call.
+  user_access_token: String?
+  /// User refresh token, if token rotation is enabled.
+  user_refresh_token: String?
+  /// Seconds until the user token expires.
+  user_token_expires_in: Int?
+}
+
+method apps.managedInstall {
+  response {
+    app_id: String
+    /// The workspace or organization the grant was created on.
+    team_id: String?
+    /// The workspaces this call granted the app on. Left out when the call
+    /// named no workspace, such as an org-wide install.
+    team_ids: List(String)?
+    /// Tokens for the managed app.
+    api_access_tokens: ManagedAppTokens?
+    /// The managed app's signing secret. Only returned to manager apps
+    /// approved to read it, in their own org.
+    signing_secret: String?
+  }
 }
 
 method apps.manifest.create {
@@ -193,6 +278,9 @@ method apps.manifest.create {
     credentials: AppCredentials?
     /// URL to install the app.
     oauth_authorize_url: String?
+    /// An app-level token (`xapp-`) with the `connections:write` and
+    /// `authorizations:read` scopes. Only returned when `generate_app_token`
+    /// is `true`.
     app_token: String?
     /// The workspace the app was created in.
     team_id: String?

@@ -390,3 +390,87 @@ method admin.analytics.slackbot.tools {
     response_metadata: ResponseMetadata?
   }
 }
+
+/// Which channels `admin.analytics.channels.activity` and
+/// `admin.analytics.channels.metadata` include. `private` and `all` need
+/// permission to view private channel analytics.
+enum AnalyticsChannelPrivacy {
+  "public" as PublicChannels
+  "private" as PrivateChannels
+  "all" as AllChannels
+}
+
+/// One channel's activity for the day, from `admin.analytics.channels.activity`.
+/// A channel with no activity that day has `0` for each count.
+record ChannelActivity {
+  channel_id: String
+  /// The workspace that owns the channel. The organization ID for a channel
+  /// shared across an organization's workspaces, or the other organization's
+  /// ID for a Slack Connect channel it hosts.
+  team_id: String?
+  message_count: Int?
+  member_message_count: Int?
+  members_who_posted_count: Int?
+  reaction_count: Int?
+  members_who_reacted_count: Int?
+  members_who_viewed_count: Int?
+  # The usage notes name it, the example leaves it out.
+  /// Only returned on Enterprise plans.
+  huddle_count: Int?
+}
+
+/// One channel's metadata, from `admin.analytics.channels.metadata`.
+record ChannelMetadata {
+  channel_id: String
+  /// The workspace that owns the channel.
+  team_id: String?
+  name: String?
+  topic: String?
+  purpose: String?
+  /// When the channel was created (Unix time).
+  date_created: Int?
+  is_private: Bool?
+  is_ext_shared: Bool?
+  is_org_shared: Bool?
+  /// Left out when there is no analytics data for the channel on `date`.
+  total_member_count: Int?
+  /// Left out when there is no analytics data for the channel on `date`.
+  full_member_count: Int?
+  /// Left out when there is no analytics data for the channel on `date`.
+  guest_member_count: Int?
+  /// When a message was last posted (Unix time). Left out when there is no
+  /// data for the channel on `date`, or it has no messages yet.
+  date_last_message_posted: Int?
+}
+
+method admin.analytics.channels.activity {
+  args {
+    privacy: AnalyticsChannelPrivacy?
+  }
+  response {
+    /// The day the metrics cover, as `YYYY-MM-DD` in UTC.
+    date: String?
+    available_date_range: AnalyticsDateRange?
+    /// Sorted by channel ID.
+    channels: List(ChannelActivity)?
+    /// Channels that match the request, across all pages.
+    total_count: Int?
+    response_metadata: ResponseMetadata?
+  }
+}
+
+method admin.analytics.channels.metadata {
+  args {
+    privacy: AnalyticsChannelPrivacy?
+  }
+  response {
+    /// The day the member counts are as of, as `YYYY-MM-DD` in UTC: the most
+    /// recent day with analytics data.
+    date: String?
+    /// Sorted by channel ID.
+    channels: List(ChannelMetadata)?
+    /// Channels that match the request, across all pages.
+    total_count: Int?
+    response_metadata: ResponseMetadata?
+  }
+}

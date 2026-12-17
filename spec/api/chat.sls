@@ -148,6 +148,9 @@ method chat.postMessage {
     response_metadata: ResponseMetadata?
     /// Whether the message was a duplicate of one already sent.
     is_duplicate: Bool?
+    /// Timestamps of all messages posted when a long message was split into
+    /// several, in send order. Left out when the message was not split.
+    split_message_timestamps: List(String)?
   }
 }
 

@@ -387,6 +387,9 @@ record StaticSelectElement {
   focus_on_load: Bool?
   /// Placeholder text. Maximum 150 characters.
   placeholder: PlainText?
+  /// Whether the menu opens with a search input. From January 2027 a menu
+  /// without it opens as a plain list.
+  show_search_input: Bool?
 }
 
 /// A select menu whose options are loaded from your app's options URL.

@@ -118,6 +118,144 @@ pub fn event_authorization_to_json(it: EventAuthorization) -> json.Json {
   ])
 }
 
+/// A collaborator on a managed app, from `apps.collaborators.list`.
+pub type AppCollaborator {
+  AppCollaborator(user_id: String)
+}
+
+/// Decodes `AppCollaborator` from json.
+pub fn app_collaborator_decoder() -> decode.Decoder(AppCollaborator) {
+  use v_user_id <- decode.field("user_id", decode.string)
+  decode.success(AppCollaborator(user_id: v_user_id))
+}
+
+/// Encodes `AppCollaborator` as json.
+pub fn app_collaborator_to_json(it: AppCollaborator) -> json.Json {
+  codec.object([
+    codec.field("user_id", json.string(it.user_id)),
+  ])
+}
+
+/// Who can interact with a managed app, for `apps.managed.permissions.set`.
+pub type ManagedAppPermission {
+  /// `everyone`
+  Everyone
+  /// `app_owner`
+  AppOwner
+  /// Only the members and user groups listed in `user_ids` and `usergroup_ids`.
+  SpecificUsers
+}
+
+/// The json string of `ManagedAppPermission`.
+pub fn managed_app_permission_to_string(it: ManagedAppPermission) -> String {
+  case it {
+    Everyone -> "everyone"
+    AppOwner -> "app_owner"
+    SpecificUsers -> "specific_users"
+  }
+}
+
+/// Parses `ManagedAppPermission` from its json string.
+pub fn managed_app_permission_from_string(
+  string: String,
+) -> Result(ManagedAppPermission, Nil) {
+  case string {
+    "everyone" -> Ok(Everyone)
+    "app_owner" -> Ok(AppOwner)
+    "specific_users" -> Ok(SpecificUsers)
+    _ -> Error(Nil)
+  }
+}
+
+/// Decodes `ManagedAppPermission` from a json string.
+pub fn managed_app_permission_decoder() -> decode.Decoder(ManagedAppPermission) {
+  use string <- decode.then(decode.string)
+  case managed_app_permission_from_string(string) {
+    Ok(parsed) -> decode.success(parsed)
+    Error(Nil) -> decode.failure(Everyone, "ManagedAppPermission")
+  }
+}
+
+/// Encodes `ManagedAppPermission` as a json string.
+pub fn managed_app_permission_to_json(it: ManagedAppPermission) -> json.Json {
+  json.string(managed_app_permission_to_string(it))
+}
+
+/// Tokens `apps.managedInstall` issues for the managed app.
+pub type ManagedAppTokens {
+  ManagedAppTokens(
+    /// App-level token with `connections:write`, if Socket Mode is enabled.
+    app_level_token: Option(String),
+    /// Bot token, if bot scopes were requested.
+    bot_access_token: Option(String),
+    /// Bot refresh token, if token rotation is enabled.
+    bot_refresh_token: Option(String),
+    /// Seconds until the bot token expires.
+    bot_token_expires_in: Option(Int),
+    /// User token for the calling user, if user scopes were requested. Never
+    /// returned to a bot-token call.
+    user_access_token: Option(String),
+    /// User refresh token, if token rotation is enabled.
+    user_refresh_token: Option(String),
+    /// Seconds until the user token expires.
+    user_token_expires_in: Option(Int),
+  )
+}
+
+/// Decodes `ManagedAppTokens` from json.
+pub fn managed_app_tokens_decoder() -> decode.Decoder(ManagedAppTokens) {
+  use v_app_level_token <- codec.optional_field(
+    "app_level_token",
+    decode.string,
+  )
+  use v_bot_access_token <- codec.optional_field(
+    "bot_access_token",
+    decode.string,
+  )
+  use v_bot_refresh_token <- codec.optional_field(
+    "bot_refresh_token",
+    decode.string,
+  )
+  use v_bot_token_expires_in <- codec.optional_field(
+    "bot_token_expires_in",
+    codec.int_decoder(),
+  )
+  use v_user_access_token <- codec.optional_field(
+    "user_access_token",
+    decode.string,
+  )
+  use v_user_refresh_token <- codec.optional_field(
+    "user_refresh_token",
+    decode.string,
+  )
+  use v_user_token_expires_in <- codec.optional_field(
+    "user_token_expires_in",
+    codec.int_decoder(),
+  )
+  decode.success(ManagedAppTokens(
+    app_level_token: v_app_level_token,
+    bot_access_token: v_bot_access_token,
+    bot_refresh_token: v_bot_refresh_token,
+    bot_token_expires_in: v_bot_token_expires_in,
+    user_access_token: v_user_access_token,
+    user_refresh_token: v_user_refresh_token,
+    user_token_expires_in: v_user_token_expires_in,
+  ))
+}
+
+/// Encodes `ManagedAppTokens` as json.
+pub fn managed_app_tokens_to_json(it: ManagedAppTokens) -> json.Json {
+  codec.object([
+    codec.optional("app_level_token", it.app_level_token, json.string),
+    codec.optional("bot_access_token", it.bot_access_token, json.string),
+    codec.optional("bot_refresh_token", it.bot_refresh_token, json.string),
+    codec.optional("bot_token_expires_in", it.bot_token_expires_in, json.int),
+    codec.optional("user_access_token", it.user_access_token, json.string),
+    codec.optional("user_refresh_token", it.user_refresh_token, json.string),
+    codec.optional("user_token_expires_in", it.user_token_expires_in, json.int),
+  ])
+}
+
 /// The connection `apps.user.connection.requestAuth` shows. An auth provider
 /// block describes each field.
 pub type AuthProvider {
@@ -386,6 +524,187 @@ pub fn auth_external_get(
       #("external_token_id", external_token_id),
     ],
     auth_external_get_response_decoder(),
+  )
+}
+
+/// Identifies `apps.collaborators.add` in the `slackline.Call` that
+/// `collaborators_add` returns.
+pub type CollaboratorsAdd
+
+/// [`apps.collaborators.add`](https://docs.slack.dev/reference/methods/apps.collaborators.add):
+/// Add a collaborator to a managed app
+///
+/// `apps.CollaboratorsAdd` identifies this method in `slackline.Call`.
+///
+/// User token scopes: `app_configurations:write`.
+/// Configuration token scopes: `app_configurations:write`.
+///
+/// Rate limit tier: `t2`.
+///
+/// Documented errors: `app_edit_disabled`, `app_not_found`,
+/// `app_not_owned_by_manager_app`, `cannot_add_collaborator`,
+/// `user_already_collaborator`, `user_not_found`.
+pub fn collaborators_add(
+  app_id app_id: String,
+  user_id user_id: String,
+) -> slackline.Call(CollaboratorsAdd, Nil) {
+  slackline.call(
+    "apps.collaborators.add",
+    [
+      #("app_id", app_id),
+      #("user_id", user_id),
+    ],
+    decode.success(Nil),
+  )
+}
+
+/// Identifies `apps.collaborators.list` in the `slackline.Call` that
+/// `collaborators_list` returns.
+pub type CollaboratorsList
+
+/// A successful response from `apps.collaborators.list`.
+pub type CollaboratorsListResponse {
+  CollaboratorsListResponse(
+    collaborators: Option(List(AppCollaborator)),
+    response_metadata: Option(slackline.ResponseMetadata),
+  )
+}
+
+/// Decodes the response from `apps.collaborators.list`.
+pub fn collaborators_list_response_decoder() -> decode.Decoder(
+  CollaboratorsListResponse,
+) {
+  use v_collaborators <- codec.optional_field(
+    "collaborators",
+    decode.list(decode.recursive(app_collaborator_decoder)),
+  )
+  use v_response_metadata <- codec.optional_field(
+    "response_metadata",
+    slackline.response_metadata_decoder(),
+  )
+  decode.success(CollaboratorsListResponse(
+    collaborators: v_collaborators,
+    response_metadata: v_response_metadata,
+  ))
+}
+
+/// [`apps.collaborators.list`](https://docs.slack.dev/reference/methods/apps.collaborators.list):
+/// List collaborators for a managed app
+///
+/// `apps.CollaboratorsList` identifies this method in `slackline.Call`.
+///
+/// Set optional arguments with the functions in
+/// `slackline/api/apps/collaborators_list`.
+///
+/// User token scopes: `app_configurations:read`.
+/// Configuration token scopes: `app_configurations:read`.
+///
+/// Rate limit tier: `t2`.
+///
+/// Documented errors: `app_not_found`, `app_not_owned_by_manager_app`,
+/// `cannot_list_collaborators`, `invalid_cursor`.
+pub fn collaborators_list(
+  app_id app_id: String,
+) -> slackline.Call(CollaboratorsList, CollaboratorsListResponse) {
+  slackline.call(
+    "apps.collaborators.list",
+    [
+      #("app_id", app_id),
+    ],
+    collaborators_list_response_decoder(),
+  )
+}
+
+/// Identifies `apps.collaborators.remove` in the `slackline.Call` that
+/// `collaborators_remove` returns.
+pub type CollaboratorsRemove
+
+/// A successful response from `apps.collaborators.remove`.
+pub type CollaboratorsRemoveResponse {
+  CollaboratorsRemoveResponse(
+    /// Reminders, such as to rotate secrets the removed collaborator could see.
+    warnings: Option(List(String)),
+  )
+}
+
+/// Decodes the response from `apps.collaborators.remove`.
+pub fn collaborators_remove_response_decoder() -> decode.Decoder(
+  CollaboratorsRemoveResponse,
+) {
+  use v_warnings <- codec.optional_field("warnings", decode.list(decode.string))
+  decode.success(CollaboratorsRemoveResponse(warnings: v_warnings))
+}
+
+/// [`apps.collaborators.remove`](https://docs.slack.dev/reference/methods/apps.collaborators.remove):
+/// Remove a collaborator from a managed app
+///
+/// `apps.CollaboratorsRemove` identifies this method in `slackline.Call`.
+///
+/// User token scopes: `app_configurations:write`.
+/// Configuration token scopes: `app_configurations:write`.
+///
+/// Rate limit tier: `t1`.
+///
+/// Documented errors: `app_not_found`, `app_not_owned_by_manager_app`,
+/// `cannot_abandon_app`, `cannot_remove_collaborator`,
+/// `cannot_remove_manager_app_bot`, `cannot_remove_owner`, `user_not_found`.
+pub fn collaborators_remove(
+  app_id app_id: String,
+  user_id user_id: String,
+) -> slackline.Call(CollaboratorsRemove, CollaboratorsRemoveResponse) {
+  slackline.call(
+    "apps.collaborators.remove",
+    [
+      #("app_id", app_id),
+      #("user_id", user_id),
+    ],
+    collaborators_remove_response_decoder(),
+  )
+}
+
+/// Identifies `apps.connectManager` in the `slackline.Call` that
+/// `connect_manager` returns.
+pub type ConnectManager
+
+/// A successful response from `apps.connectManager`.
+pub type ConnectManagerResponse {
+  ConnectManagerResponse(
+    /// The connected app's signing secret. Only returned to manager apps
+    /// approved to read it, in their own org.
+    signing_secret: Option(String),
+  )
+}
+
+/// Decodes the response from `apps.connectManager`.
+pub fn connect_manager_response_decoder() -> decode.Decoder(
+  ConnectManagerResponse,
+) {
+  use v_signing_secret <- codec.optional_field("signing_secret", decode.string)
+  decode.success(ConnectManagerResponse(signing_secret: v_signing_secret))
+}
+
+/// [`apps.connectManager`](https://docs.slack.dev/reference/methods/apps.connectManager):
+/// Connect an existing app to the calling manager app
+///
+/// `apps.ConnectManager` identifies this method in `slackline.Call`.
+///
+/// User token scopes: `app_configurations:write`.
+///
+/// Rate limit tier: `t1`.
+///
+/// Documented errors: `app_already_managed`,
+/// `app_managed_by_other_manager_app`, `app_not_eligible`, `app_not_found`,
+/// `invalid_app_id`, `invalid_manager_app`, `managed_app_limit_reached`,
+/// `manager_app_not_found`, `manager_app_outside_org`.
+pub fn connect_manager(
+  app_id app_id: String,
+) -> slackline.Call(ConnectManager, ConnectManagerResponse) {
+  slackline.call(
+    "apps.connectManager",
+    [
+      #("app_id", app_id),
+    ],
+    connect_manager_response_decoder(),
   )
 }
 
@@ -912,6 +1231,35 @@ pub fn datastore_update(
   )
 }
 
+/// Identifies `apps.disconnectManager` in the `slackline.Call` that
+/// `disconnect_manager` returns.
+pub type DisconnectManager
+
+/// [`apps.disconnectManager`](https://docs.slack.dev/reference/methods/apps.disconnectManager):
+/// Disconnect the manager app from a managed app
+///
+/// `apps.DisconnectManager` identifies this method in `slackline.Call`.
+///
+/// Bot token scopes: `app_configurations:write`.
+/// User token scopes: `app_configurations:write`.
+///
+/// Rate limit tier: `t1`.
+///
+/// Documented errors: `app_not_found`, `app_not_managed`,
+/// `app_not_owned_by_manager_app`, `feature_not_enabled`, `invalid_app_id`,
+/// `manager_app_not_found`.
+pub fn disconnect_manager(
+  app_id app_id: String,
+) -> slackline.Call(DisconnectManager, Nil) {
+  slackline.call(
+    "apps.disconnectManager",
+    [
+      #("app_id", app_id),
+    ],
+    decode.success(Nil),
+  )
+}
+
 /// Identifies `apps.event.authorizations.list` in the `slackline.Call` that
 /// `event_authorizations_list` returns.
 pub type EventAuthorizationsList
@@ -982,6 +1330,7 @@ pub type IconSet
 ///
 /// Set optional arguments with the functions in `slackline/api/apps/icon_set`.
 ///
+/// Bot token scopes: `app_configurations:write`.
 /// User token scopes: `app_configurations:write`.
 ///
 /// Rate limit tier: `t2`.
@@ -1009,25 +1358,145 @@ pub type ManagedPermissionsSet
 ///
 /// `apps.ManagedPermissionsSet` identifies this method in `slackline.Call`.
 ///
-/// Configuration token scopes: `app_configurations:write`.
+/// Set optional arguments with the functions in
+/// `slackline/api/apps/managed_permissions_set`.
+///
+/// Bot token scopes: `app_configurations:write`.
+/// User token scopes: `app_configurations:write`.
 ///
 /// Rate limit tier: `t2`.
 ///
-/// Documented errors: `app_not_found`, `app_not_managed`,
-/// `app_not_owned_by_manager_app`, `app_owner_not_found`,
-/// `enterprise_only_feature`, `feature_not_enabled`,
-/// `manager_app_not_eligible`.
+/// Documented errors: `acl_already_set`, `app_acl_write_failed`,
+/// `app_not_found`, `app_not_managed`, `app_not_owned_by_manager_app`,
+/// `app_owner_not_found`, `enterprise_only_feature`, `feature_not_enabled`,
+/// `manager_app_not_eligible`, `named_entities_not_allowed`,
+/// `named_entities_read_untrustworthy`, `named_entities_required`,
+/// `readback_failed`, `too_many_named_entities`, `user_not_found`,
+/// `usergroup_not_found`.
 pub fn managed_permissions_set(
   app_id app_id: String,
-  permissions permissions: String,
+  permissions permissions: ManagedAppPermission,
 ) -> slackline.Call(ManagedPermissionsSet, Nil) {
   slackline.call(
     "apps.managed.permissions.set",
     [
       #("app_id", app_id),
-      #("permissions", permissions),
+      #("permissions", managed_app_permission_to_string(permissions)),
     ],
     decode.success(Nil),
+  )
+}
+
+/// Identifies `apps.managed.teamAccess.revoke` in the `slackline.Call` that
+/// `managed_team_access_revoke` returns.
+pub type ManagedTeamAccessRevoke
+
+/// [`apps.managed.teamAccess.revoke`](https://docs.slack.dev/reference/methods/apps.managed.teamAccess.revoke):
+/// Revoke a managed app's access to workspaces in an org
+///
+/// `apps.ManagedTeamAccessRevoke` identifies this method in `slackline.Call`.
+///
+/// Set optional arguments with the functions in
+/// `slackline/api/apps/managed_team_access_revoke`.
+///
+/// Bot token scopes: `managed_apps:install`.
+/// User token scopes: `managed_apps:install`.
+///
+/// Rate limit tier: `t2`.
+///
+/// Documented errors: `app_not_org_aware`, `app_not_org_installed`,
+/// `app_not_owned_by_manager_app`, `invalid_app_id`,
+/// `manager_app_not_eligible`, `manager_app_outside_org`, `restricted_action`,
+/// `revoke_failed`, `team_not_found`.
+pub fn managed_team_access_revoke(
+  app_id app_id: String,
+  team_ids team_ids: List(String),
+) -> slackline.Call(ManagedTeamAccessRevoke, Nil) {
+  slackline.call(
+    "apps.managed.teamAccess.revoke",
+    [
+      #("app_id", app_id),
+      #("team_ids", json.to_string(json.array(team_ids, json.string))),
+    ],
+    decode.success(Nil),
+  )
+}
+
+/// Identifies `apps.managedInstall` in the `slackline.Call` that
+/// `managed_install` returns.
+pub type ManagedInstall
+
+/// A successful response from `apps.managedInstall`.
+pub type ManagedInstallResponse {
+  ManagedInstallResponse(
+    app_id: String,
+    /// The workspace or organization the grant was created on.
+    team_id: Option(String),
+    /// The workspaces this call granted the app on. Left out when the call
+    /// named no workspace, such as an org-wide install.
+    team_ids: Option(List(String)),
+    /// Tokens for the managed app.
+    api_access_tokens: Option(ManagedAppTokens),
+    /// The managed app's signing secret. Only returned to manager apps
+    /// approved to read it, in their own org.
+    signing_secret: Option(String),
+  )
+}
+
+/// Decodes the response from `apps.managedInstall`.
+pub fn managed_install_response_decoder() -> decode.Decoder(
+  ManagedInstallResponse,
+) {
+  use v_app_id <- decode.field("app_id", decode.string)
+  use v_team_id <- codec.optional_field("team_id", decode.string)
+  use v_team_ids <- codec.optional_field("team_ids", decode.list(decode.string))
+  use v_api_access_tokens <- codec.optional_field(
+    "api_access_tokens",
+    decode.recursive(managed_app_tokens_decoder),
+  )
+  use v_signing_secret <- codec.optional_field("signing_secret", decode.string)
+  decode.success(ManagedInstallResponse(
+    app_id: v_app_id,
+    team_id: v_team_id,
+    team_ids: v_team_ids,
+    api_access_tokens: v_api_access_tokens,
+    signing_secret: v_signing_secret,
+  ))
+}
+
+/// [`apps.managedInstall`](https://docs.slack.dev/reference/methods/apps.managedInstall):
+/// Install a managed app on behalf of a manager app
+///
+/// `apps.ManagedInstall` identifies this method in `slackline.Call`.
+///
+/// Set optional arguments with the functions in
+/// `slackline/api/apps/managed_install`.
+///
+/// Bot token scopes: `managed_apps:install`.
+/// User token scopes: `managed_apps:install`.
+///
+/// Rate limit tier: `t2`.
+///
+/// Documented errors: `admin_approval_required`, `app_approval_request_denied`,
+/// `app_approval_request_eligible`, `app_approval_request_pending`,
+/// `app_not_supported`, `bot_can_only_reinstall`, `feature_not_available`,
+/// `installation_denied`, `installation_failed`, `invalid_app`,
+/// `invalid_app_id`, `invalid_approval_request_reason`,
+/// `manager_app_not_eligible`, `request_approval_not_allowed_for_bot_token`,
+/// `restricted_action`, `restricted_scopes`, `scopes_exceed_app_config`,
+/// `scopes_not_allowed_on_managed_app`, `service_limits_exceeded`,
+/// `specify_team_id_or_team_ids`, `unknown_method`, `user_cannot_manage_app`,
+/// `user_email_unverified`, `user_scopes_not_allowed_for_bot_token`,
+/// `user_scopes_not_permitted`, `workspace_denied_app`.
+pub fn managed_install(
+  app_id app_id: String,
+) -> slackline.Call(ManagedInstall, ManagedInstallResponse) {
+  slackline.call(
+    "apps.managedInstall",
+    [
+      #("app_id", app_id),
+    ],
+    managed_install_response_decoder(),
   )
 }
 
@@ -1043,6 +1512,9 @@ pub type ManifestCreateResponse {
     credentials: Option(AppCredentials),
     /// URL to install the app.
     oauth_authorize_url: Option(String),
+    /// An app-level token (`xapp-`) with the `connections:write` and
+    /// `authorizations:read` scopes. Only returned when `generate_app_token`
+    /// is `true`.
     app_token: Option(String),
     /// The workspace the app was created in.
     team_id: Option(String),
@@ -1085,6 +1557,7 @@ pub fn manifest_create_response_decoder() -> decode.Decoder(
 /// Set optional arguments with the functions in
 /// `slackline/api/apps/manifest_create`.
 ///
+/// User token scopes: `app_configurations:write`.
 /// Configuration token scopes: `app_configurations:write`.
 ///
 /// Rate limit tier: `t2`.
@@ -1121,6 +1594,8 @@ pub type ManifestDelete
 ///
 /// `apps.ManifestDelete` identifies this method in `slackline.Call`.
 ///
+/// Bot token scopes: `app_configurations:write`.
+/// User token scopes: `app_configurations:write`.
 /// Configuration token scopes: `app_configurations:write`.
 ///
 /// Rate limit tier: `t2`.
@@ -1165,6 +1640,8 @@ pub fn manifest_export_response_decoder() -> decode.Decoder(
 ///
 /// `apps.ManifestExport` identifies this method in `slackline.Call`.
 ///
+/// Bot token scopes: `app_configurations:read`.
+/// User token scopes: `app_configurations:read`.
 /// Configuration token scopes: `app_configurations:read`.
 ///
 /// Rate limit tier: `t3`.
@@ -1218,6 +1695,8 @@ pub fn manifest_update_response_decoder() -> decode.Decoder(
 ///
 /// `apps.ManifestUpdate` identifies this method in `slackline.Call`.
 ///
+/// Bot token scopes: `app_configurations:write`.
+/// User token scopes: `app_configurations:write`.
 /// Configuration token scopes: `app_configurations:write`.
 ///
 /// Rate limit tier: `t2`.
@@ -1286,6 +1765,8 @@ pub fn manifest_validate_response_decoder() -> decode.Decoder(
 /// Set optional arguments with the functions in
 /// `slackline/api/apps/manifest_validate`.
 ///
+/// Bot token scopes: `app_configurations:write`.
+/// User token scopes: `app_configurations:write`.
 /// Configuration token scopes: `app_configurations:write`.
 ///
 /// Rate limit tier: `t3`.

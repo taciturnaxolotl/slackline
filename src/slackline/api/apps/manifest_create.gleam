@@ -12,6 +12,7 @@
 
 import slackline
 import slackline/api/apps
+import slackline/internal/codec
 
 /// When called with an org token, which specific team to create app on
 pub fn team_id(
@@ -19,4 +20,19 @@ pub fn team_id(
   team_id: String,
 ) -> slackline.Call(apps.ManifestCreate, r) {
   slackline.with_param(call, "team_id", team_id)
+}
+
+/// Set to `true` to also return an app-level token for the new app in
+/// `app_token`, so you can receive its events and interactions over Socket
+/// Mode. The manifest must set `settings.socket_mode_enabled` to `true`, or the
+/// call returns `socket_mode_not_enabled`.
+pub fn generate_app_token(
+  call: slackline.Call(apps.ManifestCreate, r),
+  generate_app_token: Bool,
+) -> slackline.Call(apps.ManifestCreate, r) {
+  slackline.with_param(
+    call,
+    "generate_app_token",
+    codec.form_bool(generate_app_token),
+  )
 }

@@ -651,7 +651,7 @@ pub type BulkSetExcludeFromSlackAi
 ///
 /// Documented errors: `action_already_in_progress`, `disallowed_action`,
 /// `no_valid_channels`, `not_an_admin`, `not_an_enterprise`,
-/// `restricted_action`, `restricted_plan_level`, `toggle_check_failed`,
+/// `restricted_action`, `restricted_plan_level`,
 /// `unsupported_environment_variant`.
 pub fn bulk_set_exclude_from_slack_ai(
   channel_ids channel_ids: List(String),

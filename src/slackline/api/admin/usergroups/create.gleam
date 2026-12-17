@@ -30,7 +30,9 @@ pub fn purpose(
   slackline.with_param(call, "purpose", purpose)
 }
 
-/// Configure whether or not this usergroup should be visible in the client
+/// Configure whether or not this usergroup should be visible in the client. On
+/// an Enterprise+ workspace usergroups are always visible, so `false` is
+/// rejected with `restricted_action`.
 pub fn is_visible(
   call: slackline.Call(usergroups.Create, r),
   is_visible: Bool,

@@ -1379,6 +1379,390 @@ pub fn member_tool_usage_to_json(it: MemberToolUsage) -> json.Json {
   ])
 }
 
+/// Which channels `admin.analytics.channels.activity` and
+/// `admin.analytics.channels.metadata` include. `private` and `all` need
+/// permission to view private channel analytics.
+pub type AnalyticsChannelPrivacy {
+  /// `public`
+  PublicChannels
+  /// `private`
+  PrivateChannels
+  /// `all`
+  AllChannels
+}
+
+/// The json string of `AnalyticsChannelPrivacy`.
+pub fn analytics_channel_privacy_to_string(
+  it: AnalyticsChannelPrivacy,
+) -> String {
+  case it {
+    PublicChannels -> "public"
+    PrivateChannels -> "private"
+    AllChannels -> "all"
+  }
+}
+
+/// Parses `AnalyticsChannelPrivacy` from its json string.
+pub fn analytics_channel_privacy_from_string(
+  string: String,
+) -> Result(AnalyticsChannelPrivacy, Nil) {
+  case string {
+    "public" -> Ok(PublicChannels)
+    "private" -> Ok(PrivateChannels)
+    "all" -> Ok(AllChannels)
+    _ -> Error(Nil)
+  }
+}
+
+/// Decodes `AnalyticsChannelPrivacy` from a json string.
+pub fn analytics_channel_privacy_decoder() -> decode.Decoder(
+  AnalyticsChannelPrivacy,
+) {
+  use string <- decode.then(decode.string)
+  case analytics_channel_privacy_from_string(string) {
+    Ok(parsed) -> decode.success(parsed)
+    Error(Nil) -> decode.failure(PublicChannels, "AnalyticsChannelPrivacy")
+  }
+}
+
+/// Encodes `AnalyticsChannelPrivacy` as a json string.
+pub fn analytics_channel_privacy_to_json(
+  it: AnalyticsChannelPrivacy,
+) -> json.Json {
+  json.string(analytics_channel_privacy_to_string(it))
+}
+
+/// One channel's activity for the day, from
+/// `admin.analytics.channels.activity`.
+/// A channel with no activity that day has `0` for each count.
+pub type ChannelActivity {
+  ChannelActivity(
+    channel_id: String,
+    /// The workspace that owns the channel. The organization ID for a channel
+    /// shared across an organization's workspaces, or the other organization's
+    /// ID for a Slack Connect channel it hosts.
+    team_id: Option(String),
+    message_count: Option(Int),
+    member_message_count: Option(Int),
+    members_who_posted_count: Option(Int),
+    reaction_count: Option(Int),
+    members_who_reacted_count: Option(Int),
+    members_who_viewed_count: Option(Int),
+    /// Only returned on Enterprise plans.
+    huddle_count: Option(Int),
+  )
+}
+
+/// Decodes `ChannelActivity` from json.
+pub fn channel_activity_decoder() -> decode.Decoder(ChannelActivity) {
+  use v_channel_id <- decode.field("channel_id", decode.string)
+  use v_team_id <- codec.optional_field("team_id", decode.string)
+  use v_message_count <- codec.optional_field(
+    "message_count",
+    codec.int_decoder(),
+  )
+  use v_member_message_count <- codec.optional_field(
+    "member_message_count",
+    codec.int_decoder(),
+  )
+  use v_members_who_posted_count <- codec.optional_field(
+    "members_who_posted_count",
+    codec.int_decoder(),
+  )
+  use v_reaction_count <- codec.optional_field(
+    "reaction_count",
+    codec.int_decoder(),
+  )
+  use v_members_who_reacted_count <- codec.optional_field(
+    "members_who_reacted_count",
+    codec.int_decoder(),
+  )
+  use v_members_who_viewed_count <- codec.optional_field(
+    "members_who_viewed_count",
+    codec.int_decoder(),
+  )
+  use v_huddle_count <- codec.optional_field(
+    "huddle_count",
+    codec.int_decoder(),
+  )
+  decode.success(ChannelActivity(
+    channel_id: v_channel_id,
+    team_id: v_team_id,
+    message_count: v_message_count,
+    member_message_count: v_member_message_count,
+    members_who_posted_count: v_members_who_posted_count,
+    reaction_count: v_reaction_count,
+    members_who_reacted_count: v_members_who_reacted_count,
+    members_who_viewed_count: v_members_who_viewed_count,
+    huddle_count: v_huddle_count,
+  ))
+}
+
+/// Encodes `ChannelActivity` as json.
+pub fn channel_activity_to_json(it: ChannelActivity) -> json.Json {
+  codec.object([
+    codec.field("channel_id", json.string(it.channel_id)),
+    codec.optional("team_id", it.team_id, json.string),
+    codec.optional("message_count", it.message_count, json.int),
+    codec.optional("member_message_count", it.member_message_count, json.int),
+    codec.optional(
+      "members_who_posted_count",
+      it.members_who_posted_count,
+      json.int,
+    ),
+    codec.optional("reaction_count", it.reaction_count, json.int),
+    codec.optional(
+      "members_who_reacted_count",
+      it.members_who_reacted_count,
+      json.int,
+    ),
+    codec.optional(
+      "members_who_viewed_count",
+      it.members_who_viewed_count,
+      json.int,
+    ),
+    codec.optional("huddle_count", it.huddle_count, json.int),
+  ])
+}
+
+/// One channel's metadata, from `admin.analytics.channels.metadata`.
+pub type ChannelMetadata {
+  ChannelMetadata(
+    channel_id: String,
+    /// The workspace that owns the channel.
+    team_id: Option(String),
+    name: Option(String),
+    topic: Option(String),
+    purpose: Option(String),
+    /// When the channel was created (Unix time).
+    date_created: Option(Int),
+    is_private: Option(Bool),
+    is_ext_shared: Option(Bool),
+    is_org_shared: Option(Bool),
+    /// Left out when there is no analytics data for the channel on `date`.
+    total_member_count: Option(Int),
+    /// Left out when there is no analytics data for the channel on `date`.
+    full_member_count: Option(Int),
+    /// Left out when there is no analytics data for the channel on `date`.
+    guest_member_count: Option(Int),
+    /// When a message was last posted (Unix time). Left out when there is no
+    /// data for the channel on `date`, or it has no messages yet.
+    date_last_message_posted: Option(Int),
+  )
+}
+
+/// Decodes `ChannelMetadata` from json.
+pub fn channel_metadata_decoder() -> decode.Decoder(ChannelMetadata) {
+  use v_channel_id <- decode.field("channel_id", decode.string)
+  use v_team_id <- codec.optional_field("team_id", decode.string)
+  use v_name <- codec.optional_field("name", decode.string)
+  use v_topic <- codec.optional_field("topic", decode.string)
+  use v_purpose <- codec.optional_field("purpose", decode.string)
+  use v_date_created <- codec.optional_field(
+    "date_created",
+    codec.int_decoder(),
+  )
+  use v_is_private <- codec.optional_field("is_private", decode.bool)
+  use v_is_ext_shared <- codec.optional_field("is_ext_shared", decode.bool)
+  use v_is_org_shared <- codec.optional_field("is_org_shared", decode.bool)
+  use v_total_member_count <- codec.optional_field(
+    "total_member_count",
+    codec.int_decoder(),
+  )
+  use v_full_member_count <- codec.optional_field(
+    "full_member_count",
+    codec.int_decoder(),
+  )
+  use v_guest_member_count <- codec.optional_field(
+    "guest_member_count",
+    codec.int_decoder(),
+  )
+  use v_date_last_message_posted <- codec.optional_field(
+    "date_last_message_posted",
+    codec.int_decoder(),
+  )
+  decode.success(ChannelMetadata(
+    channel_id: v_channel_id,
+    team_id: v_team_id,
+    name: v_name,
+    topic: v_topic,
+    purpose: v_purpose,
+    date_created: v_date_created,
+    is_private: v_is_private,
+    is_ext_shared: v_is_ext_shared,
+    is_org_shared: v_is_org_shared,
+    total_member_count: v_total_member_count,
+    full_member_count: v_full_member_count,
+    guest_member_count: v_guest_member_count,
+    date_last_message_posted: v_date_last_message_posted,
+  ))
+}
+
+/// Encodes `ChannelMetadata` as json.
+pub fn channel_metadata_to_json(it: ChannelMetadata) -> json.Json {
+  codec.object([
+    codec.field("channel_id", json.string(it.channel_id)),
+    codec.optional("team_id", it.team_id, json.string),
+    codec.optional("name", it.name, json.string),
+    codec.optional("topic", it.topic, json.string),
+    codec.optional("purpose", it.purpose, json.string),
+    codec.optional("date_created", it.date_created, json.int),
+    codec.optional("is_private", it.is_private, json.bool),
+    codec.optional("is_ext_shared", it.is_ext_shared, json.bool),
+    codec.optional("is_org_shared", it.is_org_shared, json.bool),
+    codec.optional("total_member_count", it.total_member_count, json.int),
+    codec.optional("full_member_count", it.full_member_count, json.int),
+    codec.optional("guest_member_count", it.guest_member_count, json.int),
+    codec.optional(
+      "date_last_message_posted",
+      it.date_last_message_posted,
+      json.int,
+    ),
+  ])
+}
+
+/// Identifies `admin.analytics.channels.activity` in the `slackline.Call` that
+/// `channels_activity` returns.
+pub type ChannelsActivity
+
+/// A successful response from `admin.analytics.channels.activity`.
+pub type ChannelsActivityResponse {
+  ChannelsActivityResponse(
+    /// The day the metrics cover, as `YYYY-MM-DD` in UTC.
+    date: Option(String),
+    available_date_range: Option(AnalyticsDateRange),
+    /// Sorted by channel ID.
+    channels: Option(List(ChannelActivity)),
+    /// Channels that match the request, across all pages.
+    total_count: Option(Int),
+    response_metadata: Option(slackline.ResponseMetadata),
+  )
+}
+
+/// Decodes the response from `admin.analytics.channels.activity`.
+pub fn channels_activity_response_decoder() -> decode.Decoder(
+  ChannelsActivityResponse,
+) {
+  use v_date <- codec.optional_field("date", decode.string)
+  use v_available_date_range <- codec.optional_field(
+    "available_date_range",
+    decode.recursive(analytics_date_range_decoder),
+  )
+  use v_channels <- codec.optional_field(
+    "channels",
+    decode.list(decode.recursive(channel_activity_decoder)),
+  )
+  use v_total_count <- codec.optional_field("total_count", codec.int_decoder())
+  use v_response_metadata <- codec.optional_field(
+    "response_metadata",
+    slackline.response_metadata_decoder(),
+  )
+  decode.success(ChannelsActivityResponse(
+    date: v_date,
+    available_date_range: v_available_date_range,
+    channels: v_channels,
+    total_count: v_total_count,
+    response_metadata: v_response_metadata,
+  ))
+}
+
+/// [`admin.analytics.channels.activity`](https://docs.slack.dev/reference/methods/admin.analytics.channels.activity):
+/// Retrieves activity metrics for each channel of an organization or workspace
+/// for one day.
+///
+/// `analytics.ChannelsActivity` identifies this method in `slackline.Call`.
+///
+/// Set optional arguments with the functions in
+/// `slackline/api/admin/analytics/channels_activity`.
+///
+/// User token scopes: `admin.analytics:read`.
+///
+/// Rate limit tier: `t2`.
+///
+/// Documented errors: `admin_analytics_disabled`, `analytics_unavailable`,
+/// `data_not_available_for_date`, `date_before_created_date`,
+/// `feature_not_available`, `incomplete_analytics`, `invalid_cursor`,
+/// `not_an_admin`, `private_channel_analytics_not_permitted`, `rate_limited`,
+/// `team_not_on_org`.
+pub fn channels_activity() -> slackline.Call(
+  ChannelsActivity,
+  ChannelsActivityResponse,
+) {
+  slackline.call(
+    "admin.analytics.channels.activity",
+    [],
+    channels_activity_response_decoder(),
+  )
+}
+
+/// Identifies `admin.analytics.channels.metadata` in the `slackline.Call` that
+/// `channels_metadata` returns.
+pub type ChannelsMetadata
+
+/// A successful response from `admin.analytics.channels.metadata`.
+pub type ChannelsMetadataResponse {
+  ChannelsMetadataResponse(
+    /// The day the member counts are as of, as `YYYY-MM-DD` in UTC: the most
+    /// recent day with analytics data.
+    date: Option(String),
+    /// Sorted by channel ID.
+    channels: Option(List(ChannelMetadata)),
+    /// Channels that match the request, across all pages.
+    total_count: Option(Int),
+    response_metadata: Option(slackline.ResponseMetadata),
+  )
+}
+
+/// Decodes the response from `admin.analytics.channels.metadata`.
+pub fn channels_metadata_response_decoder() -> decode.Decoder(
+  ChannelsMetadataResponse,
+) {
+  use v_date <- codec.optional_field("date", decode.string)
+  use v_channels <- codec.optional_field(
+    "channels",
+    decode.list(decode.recursive(channel_metadata_decoder)),
+  )
+  use v_total_count <- codec.optional_field("total_count", codec.int_decoder())
+  use v_response_metadata <- codec.optional_field(
+    "response_metadata",
+    slackline.response_metadata_decoder(),
+  )
+  decode.success(ChannelsMetadataResponse(
+    date: v_date,
+    channels: v_channels,
+    total_count: v_total_count,
+    response_metadata: v_response_metadata,
+  ))
+}
+
+/// [`admin.analytics.channels.metadata`](https://docs.slack.dev/reference/methods/admin.analytics.channels.metadata):
+/// Retrieves name, sharing, and member count metadata for each channel of an
+/// organization or workspace.
+///
+/// `analytics.ChannelsMetadata` identifies this method in `slackline.Call`.
+///
+/// Set optional arguments with the functions in
+/// `slackline/api/admin/analytics/channels_metadata`.
+///
+/// User token scopes: `admin.analytics:read`.
+///
+/// Rate limit tier: `t2`.
+///
+/// Documented errors: `admin_analytics_disabled`, `analytics_unavailable`,
+/// `feature_not_available`, `incomplete_analytics`, `invalid_cursor`,
+/// `not_an_admin`, `private_channel_analytics_not_permitted`, `rate_limited`,
+/// `team_not_on_org`.
+pub fn channels_metadata() -> slackline.Call(
+  ChannelsMetadata,
+  ChannelsMetadataResponse,
+) {
+  slackline.call(
+    "admin.analytics.channels.metadata",
+    [],
+    channels_metadata_response_decoder(),
+  )
+}
+
 /// Identifies `admin.analytics.getFile` in the `slackline.Call` that `get_file`
 /// returns.
 pub type GetFile

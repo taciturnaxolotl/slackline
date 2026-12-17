@@ -1269,6 +1269,9 @@ pub type StaticSelectElement {
     focus_on_load: Option(Bool),
     /// Placeholder text. Maximum 150 characters.
     placeholder: Option(PlainText),
+    /// Whether the menu opens with a search input. From January 2027 a menu
+    /// without it opens as a plain list.
+    show_search_input: Option(Bool),
   )
 }
 
@@ -1301,6 +1304,10 @@ pub fn static_select_element_decoder() -> decode.Decoder(StaticSelectElement) {
     "placeholder",
     decode.recursive(plain_text_decoder),
   )
+  use v_show_search_input <- codec.optional_field(
+    "show_search_input",
+    decode.bool,
+  )
   decode.success(StaticSelectElement(
     action_id: v_action_id,
     options: v_options,
@@ -1309,6 +1316,7 @@ pub fn static_select_element_decoder() -> decode.Decoder(StaticSelectElement) {
     confirm: v_confirm,
     focus_on_load: v_focus_on_load,
     placeholder: v_placeholder,
+    show_search_input: v_show_search_input,
   ))
 }
 
@@ -1327,6 +1335,7 @@ pub fn static_select_element_to_json(it: StaticSelectElement) -> json.Json {
     codec.optional("confirm", it.confirm, confirmation_dialog_to_json),
     codec.optional("focus_on_load", it.focus_on_load, json.bool),
     codec.optional("placeholder", it.placeholder, plain_text_to_json),
+    codec.optional("show_search_input", it.show_search_input, json.bool),
   ])
 }
 

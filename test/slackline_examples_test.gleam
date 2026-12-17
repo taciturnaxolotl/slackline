@@ -50,6 +50,24 @@ import slackline/api/users as api_users
 import slackline/api/views
 import slackline/api/workflows as api_workflows
 
+/// admin.analytics.channels.activity: A page of channels, sorted by channel ID, with their activity metrics for the day.
+pub fn admin_analytics_channels_activity_0_test() {
+  let assert Ok(_) =
+    json.parse(
+      "{\"available_date_range\":{\"end_date\":\"2026-09-30\",\"start_date\":\"2025-11-01\"},\"channels\":[{\"channel_id\":\"C0123ABCD\",\"member_message_count\":40,\"members_who_posted_count\":15,\"members_who_reacted_count\":12,\"members_who_viewed_count\":80,\"message_count\":42,\"reaction_count\":30,\"team_id\":\"T0123ABCD\"}],\"date\":\"2026-09-30\",\"ok\":true,\"response_metadata\":{\"next_cursor\":\"Y2hhbm5lbHNfYWN0aXZpdHk6QW9JSUtqWTA=\"},\"total_count\":860}",
+      analytics.channels_activity_response_decoder(),
+    )
+}
+
+/// admin.analytics.channels.metadata: A page of channels matching the search, sorted by channel ID, with their metadata and member counts as of the latest day with analytics data.
+pub fn admin_analytics_channels_metadata_0_test() {
+  let assert Ok(_) =
+    json.parse(
+      "{\"channels\":[{\"channel_id\":\"C0123ABCD\",\"date_created\":1693526400,\"date_last_message_posted\":1790798400,\"full_member_count\":110,\"guest_member_count\":10,\"is_ext_shared\":false,\"is_org_shared\":false,\"is_private\":false,\"name\":\"launch-planning\",\"purpose\":\"Coordinating the fall launch\",\"team_id\":\"T0123ABCD\",\"topic\":\"Launch on Oct 15\",\"total_member_count\":120}],\"date\":\"2026-09-30\",\"ok\":true,\"response_metadata\":{\"next_cursor\":\"Y2hhbm5lbHNfbWV0YWRhdGE6QW9JSUtqWTA=\"},\"total_count\":3}",
+      analytics.channels_metadata_response_decoder(),
+    )
+}
+
 /// admin.analytics.members.activity: A page of members, sorted by user ID, with their activity metrics for the day.
 pub fn admin_analytics_members_activity_0_test() {
   let assert Ok(_) =
@@ -772,6 +790,30 @@ pub fn apps_auth_external_get_0_test() {
     )
 }
 
+/// apps.collaborators.list: Typical success response
+pub fn apps_collaborators_list_0_test() {
+  let assert Ok(_) =
+    json.parse(
+      "{\"collaborators\":[{\"user_id\":\"U12345678\"},{\"user_id\":\"U87654321\"}],\"ok\":true,\"response_metadata\":{\"next_cursor\":\"\"}}",
+      api_apps.collaborators_list_response_decoder(),
+    )
+}
+
+/// apps.collaborators.remove: Typical success response
+pub fn apps_collaborators_remove_0_test() {
+  let assert Ok(_) =
+    json.parse(
+      "{\"ok\":true,\"warnings\":[\"Remember to rotate any secrets including app-level tokens that the removed app collaborator may have had access to\"]}",
+      api_apps.collaborators_remove_response_decoder(),
+    )
+}
+
+/// apps.connectManager: Typical success response
+pub fn apps_connect_manager_0_test() {
+  let assert Ok(_) =
+    json.parse("{\"ok\":true}", api_apps.connect_manager_response_decoder())
+}
+
 /// apps.connections.open: Typical success response
 pub fn apps_connections_open_0_test() {
   let assert Ok(_) =
@@ -859,6 +901,15 @@ pub fn apps_event_authorizations_list_0_test() {
     json.parse(
       "{\"authorizations\":[{\"enterprise_id\":\"string\",\"is_bot\":\"string\",\"team_id\":\"string\",\"user_id\":\"string\"},{\"enterprise_id\":\"string2\",\"is_bot\":\"string2\",\"team_id\":\"string2\",\"user_id\":\"string2\"}],\"ok\":true}",
       api_apps.event_authorizations_list_response_decoder(),
+    )
+}
+
+/// apps.managedInstall: Typical success response
+pub fn apps_managed_install_0_test() {
+  let assert Ok(_) =
+    json.parse(
+      "{\"api_access_tokens\":{\"bot_access_token\":\"xoxb-...\"},\"app_id\":\"A12345678\",\"ok\":true,\"team_id\":\"T09QDJ16458\"}",
+      api_apps.managed_install_response_decoder(),
     )
 }
 

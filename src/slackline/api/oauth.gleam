@@ -476,11 +476,11 @@ pub type V2Access
 /// Rate limit tier: `t5`.
 ///
 /// Documented errors: `bad_client_secret`, `bad_redirect_uri`,
-/// `cannot_install_an_org_installed_app`, `invalid_client_id`, `invalid_code`,
-/// `invalid_code_verifier`, `invalid_grant_type`, `invalid_refresh_token`,
-/// `no_scopes`, `oauth_authorization_url_mismatch`, `pkce_not_allowed`,
-/// `preview_feature_not_available`, `user_email_unverified`,
-/// `workspace_denied_app`, `slackbot_mcp_unavailable`.
+/// `cannot_install_an_org_installed_app`, `code_expired`, `invalid_client_id`,
+/// `invalid_code`, `invalid_code_verifier`, `invalid_grant_type`,
+/// `invalid_refresh_token`, `no_scopes`, `oauth_authorization_url_mismatch`,
+/// `pkce_not_allowed`, `preview_feature_not_available`,
+/// `user_email_unverified`, `workspace_denied_app`, `slackbot_mcp_unavailable`.
 pub fn v2_access() -> slackline.Call(V2Access, OAuthV2AccessResponse) {
   slackline.call(
     "oauth.v2.access",

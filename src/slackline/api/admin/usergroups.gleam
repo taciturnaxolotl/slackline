@@ -175,8 +175,8 @@ pub fn add_users_response_decoder() -> decode.Decoder(AddUsersResponse) {
 ///
 /// Documented errors: `cannot_modify_role_admin`, `feature_not_enabled`,
 /// `invalid_usergroup`, `invalid_users`,
-/// `member_count_would_exceed_visible_limit`, `not_an_enterprise`,
-/// `restricted_action`, `user_not_found`.
+/// `member_count_would_exceed_visible_limit`, `not_an_admin`,
+/// `not_an_enterprise`, `restricted_action`, `user_not_found`.
 pub fn add_users(
   id id: String,
   users users: List(String),
@@ -224,7 +224,7 @@ pub fn create_response_decoder() -> decode.Decoder(CreateResponse) {
 /// Documented errors: `bad_handle`, `description_too_long`, `empty_name`,
 /// `feature_not_enabled`, `forbidden_handle`, `forbidden_name`,
 /// `handle_already_exists`, `handle_too_long`, `missing_subteam_name`,
-/// `name_already_exists`, `name_too_long`, `not_an_enterprise`,
+/// `name_already_exists`, `name_too_long`, `not_an_admin`, `not_an_enterprise`,
 /// `restricted_action`.
 pub fn create(name name: String) -> slackline.Call(Create, CreateResponse) {
   slackline.call(
@@ -261,7 +261,7 @@ pub fn fetch_response_decoder() -> decode.Decoder(FetchResponse) {
 /// Rate limit tier: `t1`.
 ///
 /// Documented errors: `feature_not_enabled`, `invalid_usergroup`,
-/// `not_an_enterprise`, `restricted_action`.
+/// `not_an_admin`, `not_an_enterprise`, `restricted_action`.
 pub fn fetch(id id: String) -> slackline.Call(Fetch, FetchResponse) {
   slackline.call(
     "admin.usergroups.fetch",
@@ -392,7 +392,8 @@ pub type RemoveUsers
 /// Rate limit tier: `t2`.
 ///
 /// Documented errors: `feature_not_enabled`, `invalid_usergroup`,
-/// `invalid_users`, `not_an_enterprise`, `restricted_action`, `user_not_found`.
+/// `invalid_users`, `not_an_admin`, `not_an_enterprise`, `restricted_action`,
+/// `user_not_found`.
 pub fn remove_users(
   id id: String,
   users users: List(String),
@@ -450,7 +451,7 @@ pub fn update_response_decoder() -> decode.Decoder(UpdateResponse) {
 /// `description_too_long`, `empty_name`, `feature_not_enabled`,
 /// `forbidden_handle`, `forbidden_name`, `handle_already_exists`,
 /// `handle_too_long`, `invalid_usergroup`, `name_already_exists`,
-/// `name_too_long`, `not_an_enterprise`, `restricted_action`,
+/// `name_too_long`, `not_an_admin`, `not_an_enterprise`, `restricted_action`,
 /// `too_many_usergroup_members_to_make_visible`, `user_channel_limit_exceeded`,
 /// `visible_group_needs_handle`.
 pub fn update(id id: String) -> slackline.Call(Update, UpdateResponse) {
@@ -507,7 +508,7 @@ pub fn upload_users_response_decoder() -> decode.Decoder(UploadUsersResponse) {
 ///
 /// Documented errors: `cannot_modify_role_admin`, `feature_not_enabled`,
 /// `invalid_usergroup`, `member_count_would_exceed_visible_limit`,
-/// `no_valid_users`, `not_an_enterprise`, `restricted_action`,
+/// `no_valid_users`, `not_an_admin`, `not_an_enterprise`, `restricted_action`,
 /// `subteam_limit_exceeded`, `unable_to_parse_csv`.
 pub fn upload_users(
   id id: String,

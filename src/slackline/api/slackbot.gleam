@@ -782,7 +782,8 @@ pub type SkillSetsLibraryRemove
 ///
 /// Rate limit tier: `t3`.
 ///
-/// Documented errors: `restricted_action`, `skill_set_not_found`.
+/// Documented errors: `cant_remove_org_skill_set`, `restricted_action`,
+/// `skill_set_not_found`.
 pub fn skill_sets_library_remove(
   skill_set_id skill_set_id: String,
 ) -> slackline.Call(SkillSetsLibraryRemove, Nil) {

@@ -57,3 +57,13 @@ pub fn placeholder(
     )
   })
 }
+
+/// Whether the menu opens with a search input. From January 2027 a menu
+/// without it opens as a plain list.
+pub fn show_search_input(
+  show_search_input: Bool,
+) -> block.Attr(block.StaticSelectElement) {
+  block.attr(fn(it) {
+    block.StaticSelectElement(..it, show_search_input: Some(show_search_input))
+  })
+}

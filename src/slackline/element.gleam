@@ -161,7 +161,8 @@ pub fn image(
 ///
 /// Attributes: `static_select.options`, `static_select.option_groups`,
 /// `static_select.initial_option`, `static_select.confirm`,
-/// `static_select.focus_on_load`, `static_select.placeholder`.
+/// `static_select.focus_on_load`, `static_select.placeholder`,
+/// `static_select.show_search_input`.
 pub fn static_select(
   action_id action_id: String,
   with attrs: List(block.Attr(block.StaticSelectElement)),
@@ -175,6 +176,7 @@ pub fn static_select(
       confirm: None,
       focus_on_load: None,
       placeholder: None,
+      show_search_input: None,
     ),
     attrs,
   ))

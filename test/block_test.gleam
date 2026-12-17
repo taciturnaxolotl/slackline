@@ -533,6 +533,17 @@ pub fn select_with_option_groups_leaves_out_options_test() {
     json.to_string(block.element_to_json(multi))
 }
 
+pub fn static_select_shows_a_search_input_test() {
+  let select =
+    element.static_select("pick", [
+      static_select.options([block.option("One", "1")]),
+      static_select.show_search_input(True),
+    ])
+  round_trip(select, block.element_to_json, block.element_decoder())
+  let assert "{\"type\":\"static_select\",\"action_id\":\"pick\",\"options\":[{\"text\":{\"type\":\"plain_text\",\"text\":\"One\"},\"value\":\"1\"}],\"show_search_input\":true}" =
+    json.to_string(block.element_to_json(select))
+}
+
 pub fn image_takes_url_or_slack_file_test() {
   let assert "{\"type\":\"image\",\"alt_text\":\"y\",\"slack_file\":{\"id\":\"F1\"}}" =
     json.to_string(

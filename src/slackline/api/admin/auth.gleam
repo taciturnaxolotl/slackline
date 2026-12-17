@@ -187,7 +187,7 @@ pub type PolicyRemoveEntities
 ///
 /// Rate limit tier: `t4`.
 ///
-/// Documented errors: `entity_not_found`, `feature_not_enabled`,
+/// Documented errors: `entity_not_found`, `feature_not_enabled`, `no_perms`,
 /// `not_an_admin`, `policy_not_found`.
 pub fn policy_remove_entities(
   policy_name policy_name: String,

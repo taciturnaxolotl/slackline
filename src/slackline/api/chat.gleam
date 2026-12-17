@@ -867,6 +867,9 @@ pub type PostMessageResponse {
     response_metadata: Option(slackline.ResponseMetadata),
     /// Whether the message was a duplicate of one already sent.
     is_duplicate: Option(Bool),
+    /// Timestamps of all messages posted when a long message was split into
+    /// several, in send order. Left out when the message was not split.
+    split_message_timestamps: Option(List(String)),
   )
 }
 
@@ -881,6 +884,10 @@ pub fn post_message_response_decoder() -> decode.Decoder(PostMessageResponse) {
     slackline.response_metadata_decoder(),
   )
   use v_is_duplicate <- codec.optional_field("is_duplicate", decode.bool)
+  use v_split_message_timestamps <- codec.optional_field(
+    "split_message_timestamps",
+    decode.list(decode.string),
+  )
   decode.success(PostMessageResponse(
     channel: v_channel,
     ts: v_ts,
@@ -888,6 +895,7 @@ pub fn post_message_response_decoder() -> decode.Decoder(PostMessageResponse) {
     warning: v_warning,
     response_metadata: v_response_metadata,
     is_duplicate: v_is_duplicate,
+    split_message_timestamps: v_split_message_timestamps,
   ))
 }
 
