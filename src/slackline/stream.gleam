@@ -26,7 +26,8 @@
 //// Pass `text` the whole reply so far, not just the new part. Slack keeps a
 //// streamed message open for ten minutes and lets it hold 12,000 characters
 //// and 50 tasks. When a message fills up or runs out of time, the reply
-//// continues in a new message and the session stays marked as working. If
+//// continues in a new message and the session stays marked as working.
+//// Each message shows its own plan, unless `one_plan` keeps one. If
 //// you rewrite text after it has streamed, the new version is posted when
 //// the reply finishes. If Slack won't stream, the reply falls back to a plan
 //// card and plain messages.
@@ -157,8 +158,19 @@ pub opaque type Rules {
     sent: List(String),
     problem: Option(String),
     blocks_refused: Option(String),
+    /// With `one_plan`, the title of the row that stands in for the tasks
+    /// earlier messages showed, given how many there were.
+    elided_label: Option(fn(Int) -> String),
+    /// The last closed message that showed a plan, as its ts and its text,
+    /// until a later message shows one.
+    behind: Option(#(String, String)),
+    /// Closed messages to cut down to their text, as their ts and text.
+    trims: List(#(String, String)),
   )
 }
+
+/// The id of the row that stands in for the tasks of earlier messages.
+const elided_id = "slackline-elided"
 
 type Message {
   NoMessage
@@ -172,6 +184,8 @@ type Message {
 type Opened {
   Opened(
     ts: String,
+    /// How much of `streamed` was there before this message started.
+    from: Int,
     started_ms: Int,
     room: Int,
     tasks: Dict(String, Task),
@@ -228,6 +242,9 @@ pub type Step {
   Post(text: String, blocks: List(block.Block))
   PostPlan(title: String, tasks: List(Task))
   UpdatePlan(ts: String, title: String, tasks: List(Task))
+  /// Cut a closed message down to `text`, dropping its plan, or delete it
+  /// when `text` is "". Only `one_plan` asks for this.
+  Trim(ts: String, text: String)
 }
 
 /// The result of a call. On success it holds the ts of the message the call
@@ -263,7 +280,18 @@ pub fn new_rules(limits: Limits) -> Rules {
     sent: [],
     problem: None,
     blocks_refused: None,
+    elided_label: None,
+    behind: None,
+    trims: [],
   )
+}
+
+/// Keeps one plan on screen. When the reply goes on in a new message that
+/// shows tasks, the message before it is cut down to its text, and the new
+/// plan opens with a row standing in for the tasks it no longer shows,
+/// titled `label(count)`.
+pub fn with_one_plan(rules: Rules, label: fn(Int) -> String) -> Rules {
+  Rules(..rules, elided_label: Some(label))
 }
 
 /// Marks the reply as finishing. `closing` is a last line to add at the
@@ -291,6 +319,20 @@ pub fn finished(rules: Rules) -> Finished {
 /// Returns the next call to make, given what the reply shows and the
 /// current time in milliseconds.
 pub fn next_step(rules: Rules, shows: Shows, now_ms: Int) -> Next {
+  case rules.trims, rules.stage, rules.mode, rules.message {
+    [#(ts, text), ..rest], _, _, _ ->
+      call(rules, Trim(ts, text), fn(rules, _) {
+        let sent = case text {
+          "" -> list.filter(rules.sent, fn(sent) { sent != ts })
+          _ -> rules.sent
+        }
+        Rules(..rules, trims: rest, sent:)
+      })
+    [], _, _, _ -> next_step_now(rules, shows, now_ms)
+  }
+}
+
+fn next_step_now(rules: Rules, shows: Shows, now_ms: Int) -> Next {
   case rules.stage, rules.mode, rules.message {
     Posting([]), _, _ -> Over
     Posting([#(text, blocks), ..rest]), _, _ ->
@@ -317,10 +359,19 @@ fn next_start(rules: Rules, shows: Shows, now_ms: Int) -> Next {
     [], _ -> Wait
     chunks, _ ->
       call(rules, Start(chunks), fn(rules, ts) {
+        let from = string.length(rules.streamed)
         Rules(
-          ..posted(rules, ts),
+          ..posted(plan_shown(rules, d.tasks), ts),
           streamed: d.streamed,
-          message: Open(Opened(ts, now_ms, d.room, d.tasks, d.title, d.full)),
+          message: Open(Opened(
+            ts,
+            from,
+            now_ms,
+            d.room,
+            d.tasks,
+            d.title,
+            d.full,
+          )),
         )
       })
   }
@@ -332,7 +383,7 @@ fn next_in_message(
   open: Opened,
   now_ms: Int,
 ) -> Next {
-  let Opened(ts:, started_ms:, room:, tasks:, title:, full:) = open
+  let Opened(ts:, started_ms:, room:, tasks:, title:, full:, ..) = open
   let carry_on = rules.stage == Live
   let d = diff(rules, shows, room, tasks, title)
   let expired = now_ms - started_ms > rules.limits.life_ms
@@ -340,11 +391,11 @@ fn next_in_message(
     // The message is full. Close it without sending anything new.
     True, _, _, _ ->
       call(rules, Stop(ts, [], carry_on, []), fn(rules, _) {
-        leave_behind(rules, tasks)
+        leave_behind(rules, open, tasks)
       })
     False, True, _, chunks ->
       call(rules, Stop(ts, chunks, carry_on, []), fn(rules, _) {
-        leave_behind(Rules(..rules, streamed: d.streamed), d.tasks)
+        leave_behind(Rules(..rules, streamed: d.streamed), open, d.tasks)
       })
     False, False, Closing(closing, blocks), chunks -> {
       let ending = paragraph(d.streamed, closing)
@@ -367,7 +418,7 @@ fn next_in_message(
       }
       call(rules, Stop(ts, chunks, False, here), fn(rules, _) {
         Rules(
-          ..leave_behind(Rules(..rules, streamed: d.streamed), d.tasks),
+          ..leave_behind(Rules(..rules, streamed: d.streamed), open, d.tasks),
           stage: Posting(after),
         )
       })
@@ -376,7 +427,7 @@ fn next_in_message(
     False, False, _, chunks ->
       call(rules, Append(ts, chunks), fn(rules, _) {
         Rules(
-          ..rules,
+          ..plan_shown(rules, d.tasks),
           streamed: d.streamed,
           message: Open(
             Opened(..open, room: d.room, tasks: d.tasks, title: d.title),
@@ -386,10 +437,38 @@ fn next_in_message(
   }
 }
 
+/// Once a later message holds `tasks`, cuts the message left behind with
+/// a plan down to its text, so only one plan shows.
+fn plan_shown(rules: Rules, tasks: Dict(String, Task)) -> Rules {
+  case rules.behind, dict.size(dict.delete(tasks, elided_id)) {
+    Some(before), shown if shown > 0 ->
+      Rules(..rules, behind: None, trims: list.append(rules.trims, [before]))
+    _, _ -> rules
+  }
+}
+
 /// Drops the open message, which ended holding `tasks`. The next update
 /// starts a new message.
-fn leave_behind(rules: Rules, tasks: Dict(String, Task)) -> Rules {
-  Rules(..rules, earlier: dict.merge(rules.earlier, tasks), message: NoMessage)
+fn leave_behind(
+  rules: Rules,
+  open: Opened,
+  tasks: Dict(String, Task),
+) -> Rules {
+  let tasks = dict.delete(tasks, elided_id)
+  let rules = plan_shown(rules, tasks)
+  let behind = case rules.elided_label, dict.size(tasks) {
+    Some(_), shown if shown > 0 -> {
+      let text = string.drop_start(rules.streamed, open.from) |> string.trim
+      Some(#(open.ts, text))
+    }
+    _, _ -> rules.behind
+  }
+  Rules(
+    ..rules,
+    earlier: dict.merge(rules.earlier, tasks),
+    message: NoMessage,
+    behind:,
+  )
 }
 
 /// Posts any text no message has shown yet, then the closing line and
@@ -483,7 +562,13 @@ fn failed(rules: Rules, step: Step, error: slackline.Error) -> Rules {
     | Append(..), Open(open), "message_not_found"
     | Stop(..), Open(open), "message_not_in_streaming_state"
     | Stop(..), Open(open), "message_not_found"
-    -> leave_behind(reset, open.tasks)
+    -> leave_behind(reset, open, open.tasks)
+    // Cutting a message down is only tidying. Leave it as it is.
+    Trim(..), _, _ if given_up ->
+      case rules.trims {
+        [_, ..rest] -> Rules(..reset, trims: rest)
+        [] -> reset
+      }
     // The message can't take what we sent. Close it as it is.
     Append(..), Open(open), "msg_too_long"
     | Stop(..), Open(open), "msg_too_long"
@@ -568,13 +653,21 @@ fn diff(
       }
     }
   }
+  let label = case dict.size(rules.earlier) {
+    0 -> None
+    _ -> rules.elided_label
+  }
+  // Keep a place for the row standing in for earlier tasks.
+  let task_room = case label, dict.has_key(tasks, elided_id) {
+    Some(_), False -> rules.limits.tasks - 1
+    _, _ -> rules.limits.tasks
+  }
   let #(task_chunks, tasks, tasks_full) =
     shows.tasks
     |> list.filter(fn(task) { dict.get(rules.earlier, task.id) != Ok(task) })
     |> list.fold(#([], tasks, False), fn(acc, task) {
       let #(chunks, tasks, full) = acc
-      let fits =
-        dict.has_key(tasks, task.id) || dict.size(tasks) < rules.limits.tasks
+      let fits = dict.has_key(tasks, task.id) || dict.size(tasks) < task_room
       let before = dict.get(tasks, task.id)
       case before == Ok(task), fits {
         True, _ -> acc
@@ -586,6 +679,22 @@ fn diff(
         False, False -> #(chunks, tasks, True)
       }
     })
+  let #(task_chunks, tasks) = case label, elided_count(rules.earlier, tasks) {
+    Some(label), count if count > 0 -> {
+      let row = task(id: elided_id, title: label(count), status: Done)
+      let before = dict.get(tasks, elided_id)
+      case before == Ok(row) {
+        True -> #(task_chunks, tasks)
+        // Slack lists tasks in the order it first saw them, so the row goes
+        // first.
+        False -> #(
+          list.append(task_chunks, [task_chunk(row, before)]),
+          dict.insert(tasks, elided_id, row),
+        )
+      }
+    }
+    _, _ -> #(task_chunks, tasks)
+  }
   // A title belongs to a plan, and a message has no plan until it has a
   // task.
   let has_plan = dict.size(tasks) > 0
@@ -604,6 +713,17 @@ fn diff(
     title:,
     full: text_full || tasks_full,
   )
+}
+
+/// How many tasks earlier messages showed that the open one, holding
+/// `tasks`, doesn't. It is 0 while the open message has no tasks of its own.
+fn elided_count(earlier: Dict(String, Task), tasks: Dict(String, Task)) -> Int {
+  case dict.size(dict.delete(tasks, elided_id)) {
+    0 -> 0
+    _ ->
+      dict.keys(earlier)
+      |> list.count(fn(id) { !dict.has_key(tasks, id) })
+  }
 }
 
 /// Returns the text no message has shown yet. If the text was rewritten
@@ -692,6 +812,7 @@ pub opaque type Builder {
     recipient: Option(#(String, String)),
     every_ms: Int,
     limits: Limits,
+    elided_label: Option(fn(Int) -> String),
   )
 }
 
@@ -706,6 +827,7 @@ pub fn new(client: Client, channel channel: String) -> Builder {
     recipient: None,
     every_ms: 1000,
     limits: slack_limits,
+    elided_label: None,
   )
 }
 
@@ -731,6 +853,16 @@ pub fn limits(builder: Builder, limits: Limits) -> Builder {
   Builder(..builder, limits:)
 }
 
+/// Keeps one plan on screen. A long reply goes on in new messages, and each
+/// would show its own plan. With this, once a later message shows tasks,
+/// the message before it is cut down to its text with `chat.update` (or
+/// deleted with `chat.delete` if it had none), and the new plan opens with
+/// a row standing in for the tasks it no longer shows, titled
+/// `label(count)`. If Slack refuses the cut, the earlier plan stays.
+pub fn one_plan(builder: Builder, label: fn(Int) -> String) -> Builder {
+  Builder(..builder, elided_label: Some(label))
+}
+
 @internal
 pub fn client(builder: Builder) -> Client {
   builder.client
@@ -743,7 +875,11 @@ pub fn every_ms(builder: Builder) -> Int {
 
 @internal
 pub fn rules_for(builder: Builder) -> Rules {
-  new_rules(builder.limits)
+  let rules = new_rules(builder.limits)
+  case builder.elided_label {
+    Some(label) -> with_one_plan(rules, label)
+    None -> rules
+  }
 }
 
 /// Builds the Web API call for `step`. It returns the ts of the message the
@@ -812,6 +948,16 @@ pub fn request(builder: Builder, step: Step) -> slackline.Call(Nil, String) {
       chat.update(channel:, ts:)
       |> update.text(notification(title))
       |> update.blocks(plan_blocks(title, tasks))
+      |> slackline.map(fn(_) { "" })
+      |> slackline.erase
+    Trim(ts:, text: "") ->
+      chat.delete(channel:, ts:)
+      |> slackline.map(fn(_) { "" })
+      |> slackline.erase
+    Trim(ts:, text:) ->
+      chat.update(channel:, ts:)
+      |> update.text(notification(text))
+      |> update.blocks([block.markdown(text, [])])
       |> slackline.map(fn(_) { "" })
       |> slackline.erase
   }

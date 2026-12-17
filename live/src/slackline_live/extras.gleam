@@ -27,6 +27,7 @@ import slackline/api/chat/start_stream
 import slackline/api/chat/stop_stream
 import slackline/api/conversations
 import slackline/api/conversations/open
+import slackline/api/conversations/replies as conversations_replies
 import slackline/api/dnd
 import slackline/api/files
 import slackline/api/files/remote_info
@@ -284,6 +285,36 @@ fn reply(bot: slackline.Client, channel: String, tokens: env.Tokens) -> Nil {
     "stream.finish (fallback)",
     reply.finish(card, closing: "_a card instead_"),
   )
+
+  // A reply that outgrows its plan keeps one: the first message is cut down
+  // to its text, and the second plan opens with the elided row.
+  let assert Ok(one) =
+    stream.new(bot, channel:)
+    |> stream.in_thread(parent.ts)
+    |> stream.to(user: tokens.user_id, team: tokens.team_id)
+    |> stream.every(200)
+    |> stream.limits(stream.Limits(text: 11_500, tasks: 3, life_ms: 540_000))
+    |> stream.one_plan(fn(count) {
+      int.to_string(count) <> " elided tool calls"
+    })
+    |> reply.open
+  reply.text(one, "This reply has **more steps** than one plan holds.")
+  list.each(["p", "q", "r", "s", "t"], fn(id) {
+    reply.task(one, step(id, stream.Done))
+    process.sleep(300)
+  })
+  let finished = reply.finish(one, closing: "_one plan_")
+  report("stream.one_plan", finished)
+  let assert Ok(stream.Finished(messages:, ..)) = finished
+  list.each(messages, fn(ts) {
+    let found =
+      conversations.replies(channel:, ts: parent.ts)
+      |> conversations_replies.oldest(ts)
+      |> conversations_replies.latest(ts)
+      |> conversations_replies.inclusive(True)
+      |> httpc.send(bot)
+    io.println("  " <> ts <> ": " <> string.inspect(found))
+  })
 }
 
 fn report(what: String, finished: Result(stream.Finished, Nil)) -> Nil {

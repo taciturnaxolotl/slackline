@@ -289,6 +289,15 @@ A press of either button reaches `app.action("feedback", ..)` as a `FeedbackButt
 
 Slack only allows streamed messages to stay open for ten minutes and they must contain under 12,000 characters and 50 tasks. When a message hits either of those limits, slackline will close it, keeping the session marked as working, and continue in a new message. Text can't be changed once it has streamed.
 
+Each of those messages shows its own plan, so a long run stacks up several. To keep one, pass `one_plan` a title for a row that stands in for the earlier tasks:
+
+```gleam
+stream.new(client, channel: "C123")
+|> stream.one_plan(fn(count) { int.to_string(count) <> " earlier steps" })
+```
+
+Once a later message shows tasks, the message before it is cut down to its text with `chat.update`, or deleted if it had none, and the new plan opens with that row. If Slack refuses the cut, the earlier plan stays.
+
 If Slack will refuse to stream, for example because the reply has no recipient or the app doesn't have the proper scopes, the reply falls back to a plan card and plain messages. `finish` then will return the error in `problem`. 
 
 ---

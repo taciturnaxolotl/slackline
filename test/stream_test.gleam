@@ -141,6 +141,75 @@ pub fn a_full_message_carries_on_in_a_new_one_test() {
     play(stream.closing(rules, "", []), text, 1, slack)
 }
 
+fn one_plan() {
+  stream.with_one_plan(small(), fn(count) { int.to_string(count) <> " earlier" })
+}
+
+fn task_titles(chunks: List(chat.StreamChunk)) -> List(String) {
+  list.filter_map(chunks, fn(chunk) {
+    case chunk {
+      chat.TaskUpdateChunk(title:, ..) -> Ok(title)
+      _ -> Error(Nil)
+    }
+  })
+}
+
+pub fn one_plan_cuts_the_full_message_down_to_its_text_test() {
+  let shows =
+    stream.Shows(
+      text: "hi",
+      tasks: list.map(["a", "b", "c", "d"], finished),
+      title: "",
+    )
+  let assert #(
+    rules,
+    [
+      Start(first),
+      Stop("m1", [], True, []),
+      Start(second),
+      stream.Trim("m1", "hi"),
+    ],
+  ) = play(one_plan(), shows, 0, slack)
+  let assert ["a", "b", "c"] = task_ids(first)
+  let assert ["slackline-elided", "d"] = task_ids(second)
+  let assert ["3 earlier", "step d"] = task_titles(second)
+  // A task from the first message that changes comes back, so the row
+  // stands in for one fewer.
+  let assert #(_, [Append("m1", next)]) =
+    play(
+      rules,
+      stream.with_task(shows, stream.Task(..finished("a"), output: "ok")),
+      1,
+      slack,
+    )
+  let assert ["slackline-elided", "a"] = task_ids(next)
+  let assert ["2 earlier", "step a"] = task_titles(next)
+}
+
+pub fn one_plan_leaves_a_message_alone_until_a_new_plan_shows_test() {
+  let shows = stream.Shows(text: "", tasks: [finished("a")], title: "")
+  let assert #(rules, [Start(_)]) = play(one_plan(), shows, 0, slack)
+  // The message runs out of time, and the text goes on in a new one.
+  let more = stream.Shows(..shows, text: "more")
+  let assert #(rules, [Stop("m1", _, True, [])]) =
+    play(rules, more, 2000, slack)
+  let more = stream.Shows(..shows, text: "more and more")
+  let assert #(rules, [Start(_)]) = play(rules, more, 2001, slack)
+  // Once a plan shows again, the first message is cut down to its text.
+  let assert #(_, [Append("m1", chunks), stream.Trim("m1", "more")]) =
+    play(rules, stream.with_task(more, finished("b")), 2002, slack)
+  let assert ["slackline-elided", "b"] = task_ids(chunks)
+}
+
+pub fn one_plan_deletes_a_message_that_was_only_a_plan_test() {
+  let shows = stream.Shows(text: "", tasks: [finished("a")], title: "")
+  let assert #(rules, [Start(_)]) = play(one_plan(), shows, 0, slack)
+  let assert #(rules, [Stop("m1", [], True, [])]) =
+    play(rules, shows, 2000, slack)
+  let assert #(_, [Start(_), stream.Trim("m1", "")]) =
+    play(rules, stream.with_task(shows, finished("b")), 2001, slack)
+}
+
 pub fn a_stream_ends_before_slack_ends_it_test() {
   let assert #(rules, [Start(_)]) = play(small(), says("one"), 0, slack)
   // The message is too old, so it closes with the new text...

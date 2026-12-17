@@ -18,6 +18,7 @@ fn describe(step: stream.Step) -> String {
     stream.Post(text, _) -> "post " <> text
     stream.PostPlan(..) -> "plan"
     stream.UpdatePlan(..) -> "update plan"
+    stream.Trim(..) -> "trim"
   }
 }
 
